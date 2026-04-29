@@ -1,0 +1,1845 @@
+[
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "Volume-V-Output-Artifacts-and-Structured-Generation",
+    "section": "",
+    "text": "Preface\nThis book is about the artifacts that large language models produce and the discipline of shaping that production.\nThe rapid advancement of LLMs has given us powerful generative capabilities, but capability alone is not enough. What separates a useful LLM interaction from a frustrating one is not just whether the model can answer the question — it is whether the output is usable. Can it be consumed by another system? Can it be validated? Can it be repaired when it goes wrong? Can it be trusted?\nThese questions point to a new discipline: the study of output artifacts. An output artifact is anything an LLM produces — a line of code, a JSON payload, a plan, a report, a decision record, a dataset item — that is intended to be used beyond the immediate conversation. The artifact may be consumed by a human reading a document, by a tool parsing structured data, or by another system processing instructions. In every case, the artifact must meet certain standards to be useful.\nThis book provides a systematic framework for understanding, specifying, generating, validating, and managing LLM output artifacts. It is organized into seven parts:\n\nPart I establishes the foundational concepts — what makes an artifact different from ordinary text, and what contracts govern artifact relationships.\nPart II dives into the design of output specifications — purpose, format, granularity, constraints, and the techniques for structured generation.\nPart III covers validation and repair — how to check artifacts and fix them when they fail.\nPart IV explores technical artifacts — code, specs, plans, and operational documents.\nPart V addresses knowledge artifacts — the building blocks of learning and reuse.\nPart VI turns to human-facing artifacts — documents, communications, and audience fit.\nPart VII examines the artifact lifecycle and the failure modes that emerge over time.\n\nEach chapter combines conceptual foundations with practical guidance, illustrated with examples drawn from real LLM interactions. The goal is not just to describe what is possible but to provide tools that practitioners can apply immediately.\nThis book is written for engineers, designers, and researchers who work with LLMs and want to move beyond one-off prompting toward systematic, reliable artifact generation. No prior knowledge of LLM internals is assumed, but familiarity with software development practices — version control, testing, code review — will be helpful.\nLin Mi April 2026",
+    "crumbs": [
+      "Preface"
+    ]
+  },
+  {
+    "objectID": "intro.html",
+    "href": "intro.html",
+    "title": "1  Introduction",
+    "section": "",
+    "text": "1.1 The Artifact Problem\nEvery conversation with a large language model produces text. Most of that text is ephemeral — consumed in the moment and forgotten. But some of that text is meant to last: a configuration file, a requirements document, a deployment plan, a dataset entry. These lasting outputs are artifacts, and they face a fundamentally different set of requirements than conversational responses.\nAn artifact must be correct where a response need only be plausible. An artifact must be complete where a response can be suggestive. An artifact must be parseable where a response can be ambiguous. And an artifact must be maintainable — it may need to be updated, referenced, and validated long after it was created.\nThe central argument of this book is that artifact generation should not be left to chance. It should be designed, specified, validated, and governed. The same way we have disciplines for software engineering, data engineering, and documentation, we need a discipline for LLM output artifact engineering.",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Introduction</span>"
+    ]
+  },
+  {
+    "objectID": "intro.html#who-this-book-is-for",
+    "href": "intro.html#who-this-book-is-for",
+    "title": "1  Introduction",
+    "section": "1.2 Who This Book Is For",
+    "text": "1.2 Who This Book Is For\nThis book is for anyone who uses LLMs to produce output that matters. It is for:\n\nSoftware engineers who ask LLMs to generate code, tests, and configurations, and need those outputs to be correct and safe.\nTechnical writers who use LLMs to draft documentation, tutorials, and guides, and need those outputs to be accurate and well-structured.\nData scientists who use LLMs to generate datasets, labels, and analyses, and need those outputs to be reliable and unbiased.\nProduct managers who use LLMs to draft specs, roadmaps, and decision documents, and need those outputs to be complete and aligned with organizational standards.\nResearchers who study LLM capabilities and want a framework for understanding and measuring output quality.",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Introduction</span>"
+    ]
+  },
+  {
+    "objectID": "intro.html#how-to-read-this-book",
+    "href": "intro.html#how-to-read-this-book",
+    "title": "1  Introduction",
+    "section": "1.3 How to Read This Book",
+    "text": "1.3 How to Read This Book\nThe chapters are designed to be read in order, as each builds on concepts introduced earlier. However, readers with specific interests can jump to relevant parts:\n\nFor a practical introduction to specifying output format and structure, start with Part II.\nFor validation and debugging workflows, start with Part III.\nFor artifact type-specific guidance, jump to Parts IV through VI.\nFor lifecycle management and governance, read Part VII.\n\nThroughout the book, code examples and artifact samples illustrate the concepts. These examples are drawn from real use cases; they show both good practices and common failure modes.",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Introduction</span>"
+    ]
+  },
+  {
+    "objectID": "intro.html#what-this-book-does-not-cover",
+    "href": "intro.html#what-this-book-does-not-cover",
+    "title": "1  Introduction",
+    "section": "1.4 What This Book Does Not Cover",
+    "text": "1.4 What This Book Does Not Cover\nThis book focuses on the output side of the LLM interaction — what is produced and how to make it reliable. It does not cover:\n\nLLM architecture, training, or fine-tuning techniques.\nPrompt engineering as a general topic (though prompting for structured output is covered).\nSpecific model comparisons or benchmarks.\nDeployment infrastructure for LLM serving.\n\nThese are important topics, but they are addressed in other resources. This book’s contribution is the framework for understanding and managing the artifacts that LLMs produce.",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Introduction</span>"
+    ]
+  },
+  {
+    "objectID": "intro.html#a-note-on-terminology",
+    "href": "intro.html#a-note-on-terminology",
+    "title": "1  Introduction",
+    "section": "1.5 A Note on Terminology",
+    "text": "1.5 A Note on Terminology\nThroughout this book, we use artifact to mean any lasting output produced by an LLM for a specific purpose. We use generation for the act of producing an artifact, validation for checking its quality, and repair for fixing it when it fails. An artifact contract is the specification of what an artifact must be and do. These terms are defined more precisely in the chapters that follow.",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Introduction</span>"
+    ]
+  },
+  {
+    "objectID": "table.html",
+    "href": "table.html",
+    "title": "2  Part I — From Response to Artifact",
+    "section": "",
+    "text": "2.0.1 Chapter 1 — Output Is Not Just Text\nVolume V — Output, Artifacts, and Structured Generation\nProse, code, data, schema, plan, decision, patch, report.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Part I — From Response to Artifact</span>"
+    ]
+  },
+  {
+    "objectID": "table.html#part-ii-output-contracts-and-structured-generation",
+    "href": "table.html#part-ii-output-contracts-and-structured-generation",
+    "title": "2  Part I — From Response to Artifact",
+    "section": "2.1 Part II — Output Contracts and Structured Generation",
+    "text": "2.1 Part II — Output Contracts and Structured Generation\n\n2.1.1 Chapter 4 — Purpose, Format, and Medium\nProse, markdown, JSON, YAML, table, code, report, executable artifact.\n\n\n2.1.2 Chapter 5 — Completeness, Granularity, and Coverage\nDepth, scope, abstraction, edge cases, coverage boundaries.\n\n\n2.1.3 Chapter 6 — Constraints, Conventions, and Acceptance Criteria\nNaming, style, schema, tone, domain conventions, criteria.\n\n\n2.1.4 Chapter 7 — Structured Output as Controlled Generation\nWhy structure reduces ambiguity and improves validation.\n\n\n2.1.5 Chapter 8 — Schemas, Tables, Markdown, and DSLs\nJSON schema, YAML, tables, markdown, blueprint kernels, workflow specs.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Part I — From Response to Artifact</span>"
+    ]
+  },
+  {
+    "objectID": "table.html#part-iii-validation-and-repair",
+    "href": "table.html#part-iii-validation-and-repair",
+    "title": "2  Part I — From Response to Artifact",
+    "section": "2.2 Part III — Validation and Repair",
+    "text": "2.2 Part III — Validation and Repair\n\n2.2.1 Chapter 9 — Validation as Artifact Discipline\nStructure, intent, constraints, downstream use.\n\n\n2.2.2 Chapter 10 — Schema and Semantic Validation\nValid form vs correct meaning.\n\n\n2.2.3 Chapter 11 — Repair Loops and Patch Repair\nTargeted feedback, regeneration, partial acceptance, selective repair.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Part I — From Response to Artifact</span>"
+    ]
+  },
+  {
+    "objectID": "table.html#part-iv-technical-and-operational-artifacts",
+    "href": "table.html#part-iv-technical-and-operational-artifacts",
+    "title": "2  Part I — From Response to Artifact",
+    "section": "2.3 Part IV — Technical and Operational Artifacts",
+    "text": "2.3 Part IV — Technical and Operational Artifacts\n\n2.3.1 Chapter 12 — Code, Patch, and Software Artifacts\nCode, diffs, tests, fixtures, configs, scripts, review.\n\n\n2.3.2 Chapter 13 — Specs, Plans, and Decision Artifacts\nRequirements, user stories, roadmaps, ADRs, trade-off analysis.\n\n\n2.3.3 Chapter 14 — Operational Playbooks and Evaluation Reports\nRunbooks, checklists, troubleshooting guides, critique reports, gap analyses.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Part I — From Response to Artifact</span>"
+    ]
+  },
+  {
+    "objectID": "table.html#part-v-knowledge-and-architecture-artifacts",
+    "href": "table.html#part-v-knowledge-and-architecture-artifacts",
+    "title": "2  Part I — From Response to Artifact",
+    "section": "2.4 Part V — Knowledge and Architecture Artifacts",
+    "text": "2.4 Part V — Knowledge and Architecture Artifacts\n\n2.4.1 Chapter 15 — Knowledge Cards and Dataset Items\nStructured notes, concept cards, labeled examples, evaluation cases.\n\n\n2.4.2 Chapter 16 — Blueprint, Pattern, and Template Artifacts\nBlueprint kernels, views, component maps, pattern templates, reusable structures.\n\n\n2.4.3 Chapter 17 — Evidence-Linked Artifacts\nSource links, assumptions, confidence levels, provenance.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Part I — From Response to Artifact</span>"
+    ]
+  },
+  {
+    "objectID": "table.html#part-vi-human-facing-artifacts",
+    "href": "table.html#part-vi-human-facing-artifacts",
+    "title": "2  Part I — From Response to Artifact",
+    "section": "2.5 Part VI — Human-Facing Artifacts",
+    "text": "2.5 Part VI — Human-Facing Artifacts\n\n2.5.1 Chapter 18 — Documents, Reports, Guides, and Briefings\nReports, manuals, tutorials, presentations, decision briefs.\n\n\n2.5.2 Chapter 19 — Communication Artifacts and Audience Fit\nEmails, proposals, announcements, audience adaptation, readability.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Part I — From Response to Artifact</span>"
+    ]
+  },
+  {
+    "objectID": "table.html#part-vii-lifecycle-and-failure",
+    "href": "table.html#part-vii-lifecycle-and-failure",
+    "title": "2  Part I — From Response to Artifact",
+    "section": "2.6 Part VII — Lifecycle and Failure",
+    "text": "2.6 Part VII — Lifecycle and Failure\n\n2.6.1 Chapter 20 — Artifact Lifecycle and Failure Modes\nReview, versioning, provenance, reuse, drift, governance, format failure, semantic misalignment, fabricated content, artifact bloat.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Part I — From Response to Artifact</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/01-output-is-not-just-text.html",
+    "href": "chapters/01-output-is-not-just-text.html",
+    "title": "3  Chapter 1 — Output Is Not Just Text",
+    "section": "",
+    "text": "3.1 The Text Fallacy\nThe most persistent misconception in the age of large language models is that their output is just text. A string of tokens. A passage of prose. Words on a screen. This view is technically correct but practically bankrupt. The medium of text conceals a diversity of functions that text can serve, and confusing one function for another is the root of most failures in LLM-based systems.\nWhen a model writes a Python function, the output is not a description of code — it is code. When it produces a JSON object conforming to a schema, the output is not a discussion of data — it is data. When it generates a plan with numbered steps, the output is not a story about planning — it is a plan. The difference between these categories is not stylistic; it is ontological. Each kind of output carries different expectations, different failure modes, and different validation requirements.",
+    "crumbs": [
+      "Part I — From Response to Artifact",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Chapter 1 — Output Is Not Just Text</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/01-output-is-not-just-text.html#kinds-of-output",
+    "href": "chapters/01-output-is-not-just-text.html#kinds-of-output",
+    "title": "3  Chapter 1 — Output Is Not Just Text",
+    "section": "3.2 Kinds of Output",
+    "text": "3.2 Kinds of Output\nConsider the range of outputs an LLM might produce in a single session:\nProse — Explanations, summaries, narratives, instructions. These are the closest to what language models were trained to produce. Prose outputs are evaluated on clarity, accuracy, relevance, and coherence. Their primary failure mode is hallucination: fluent statements that are factually wrong.\nCode — Executable programs, functions, scripts, configuration files. Code outputs must be syntactically valid, semantically correct, and often must run without error. Their failure modes include runtime errors, logical bugs, security vulnerabilities, and dependency issues.\nData — JSON, YAML, CSV, XML, and other structured formats. Data outputs must adhere to a schema, maintain type correctness, and represent valid information. Their failure modes include schema violations, missing fields, type mismatches, and inconsistent values.\nSchema — Type definitions, JSON Schema, Protobuf definitions, database schemas. Schema outputs define the shape of other artifacts. They must be internally consistent, complete, and usable as constraints. Failure modes include contradictions, omissions, and violations of metamodel rules.\nPlan — Step-by-step sequences, dependency graphs, milestone timelines. Plan outputs must be logically ordered, feasible, and complete. Failure modes include missing steps, impossible dependencies, circular references, and unstated assumptions.\nDecision — Architectural Decision Records (ADRs), trade-off analyses, recommendation rationales. Decision outputs must capture context, alternatives, criteria, and a reasoned choice. Failure modes include incomplete consideration of alternatives, biased reasoning, and outdated context.\nPatch — Diffs, changesets, modifications to existing code or documents. Patch outputs must apply cleanly, preserve intent, and not introduce regressions. Failure modes include merge conflicts, incomplete changes, and unintended side effects.\nReport — Evaluation results, critique summaries, analysis documents. Report outputs must be accurate, well-structured, and actionable. Failure modes include missing data, incorrect aggregations, and misleading conclusions.",
+    "crumbs": [
+      "Part I — From Response to Artifact",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Chapter 1 — Output Is Not Just Text</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/01-output-is-not-just-text.html#why-classification-matters",
+    "href": "chapters/01-output-is-not-just-text.html#why-classification-matters",
+    "title": "3  Chapter 1 — Output Is Not Just Text",
+    "section": "3.3 Why Classification Matters",
+    "text": "3.3 Why Classification Matters\nClassifying output by its intended function matters because each category demands a different contract between the producer and consumer of the output. Prose can tolerate ambiguity; JSON cannot. A plan with a missing step is broken; a story with a missing paragraph is merely incomplete. Code that compiles is not the same as code that works, just as data that validates against a schema is not the same as data that is correct.\nWhen building systems around LLM output, the first question should always be: what kind of artifact is this? The answer determines everything that follows — the format, the validation strategy, the repair mechanism, and the criteria for acceptance.",
+    "crumbs": [
+      "Part I — From Response to Artifact",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Chapter 1 — Output Is Not Just Text</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/01-output-is-not-just-text.html#summary",
+    "href": "chapters/01-output-is-not-just-text.html#summary",
+    "title": "3  Chapter 1 — Output Is Not Just Text",
+    "section": "3.4 Summary",
+    "text": "3.4 Summary\nOutput is not just text. It is a carrier for artifacts of fundamentally different kinds — code, data, plans, decisions, patches, reports, and more. Recognizing the kind of output is the prerequisite for treating it with the appropriate discipline. The chapters that follow build on this foundation to explore how we define, validate, and manage each kind of artifact.",
+    "crumbs": [
+      "Part I — From Response to Artifact",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Chapter 1 — Output Is Not Just Text</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/02-response-deliverable-artifact.html",
+    "href": "chapters/02-response-deliverable-artifact.html",
+    "title": "4  Chapter 2 — Response, Deliverable, and Artifact",
+    "section": "",
+    "text": "4.1 Three Layers of Granularity\nNot all LLM outputs are created equal, and treating them as if they are leads to confusion about quality, ownership, and lifecycle. We distinguish three layers:\nResponse — The raw output of a single LLM call. A response is ephemeral, contextual, and unvalidated. It is the atomic unit of generation. A response may be helpful or unhelpful, but it carries no formal commitment.\nDeliverable — An output that is intended for a user as the answer to a request. A deliverable is the product of one or more responses, possibly filtered, refined, or assembled. It has a recipient, a purpose, and an expected standard of quality. It may be a one-shot answer in a chat, an email drafted by an assistant, or a document produced on demand.\nArtifact — An output that is designed for reuse. An artifact outlives the conversation that produced it. It is stored, versioned, referenced, and maintained. It has a schema, a lifecycle, and explicit validation criteria. Artifacts are the durable assets of LLM-augmented work.",
+    "crumbs": [
+      "Part I — From Response to Artifact",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Chapter 2 — Response, Deliverable, and Artifact</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/02-response-deliverable-artifact.html#conversational-answer-vs-user-facing-deliverable",
+    "href": "chapters/02-response-deliverable-artifact.html#conversational-answer-vs-user-facing-deliverable",
+    "title": "4  Chapter 2 — Response, Deliverable, and Artifact",
+    "section": "4.2 Conversational Answer vs User-Facing Deliverable",
+    "text": "4.2 Conversational Answer vs User-Facing Deliverable\nA conversational answer is the simplest form of deliverable. It exists within a dialogue, references shared context, and is evaluated primarily on relevance and correctness for the immediate question. When a user asks “What’s the capital of France?” and the model responds “Paris,” that is a conversational answer. It requires no further processing.\nA user-facing deliverable, by contrast, must stand on its own. It cannot rely on prior turns for context. It must be formatted, complete, and self-contained. A draft email, a generated report, or a produced diagram are user-facing deliverables. They may be edited, approved, or rejected by the user, but they are presented as finished products rather than raw model output.\nThe boundary between these is not always sharp. A long, well-crafted response in a chat session may function as a deliverable. But the distinction matters for quality expectations: conversational answers are judged in context; deliverables are judged in isolation.",
+    "crumbs": [
+      "Part I — From Response to Artifact",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Chapter 2 — Response, Deliverable, and Artifact</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/02-response-deliverable-artifact.html#deliverable-vs-reusable-system-artifact",
+    "href": "chapters/02-response-deliverable-artifact.html#deliverable-vs-reusable-system-artifact",
+    "title": "4  Chapter 2 — Response, Deliverable, and Artifact",
+    "section": "4.3 Deliverable vs Reusable System Artifact",
+    "text": "4.3 Deliverable vs Reusable System Artifact\nThe jump from deliverable to artifact is the more consequential one. A deliverable is produced for a specific occasion; an artifact is produced for repeated use. Consider the difference between:\n\nA model generating a JSON configuration for a single deployment (deliverable) vs a model generating a JSON Schema that validates all future configurations (artifact).\nA model writing a one-off data analysis script (deliverable) vs a model contributing to a shared library of utility functions (artifact).\nA model producing a summary of today’s meeting notes (deliverable) vs a model maintaining a knowledge base of architectural decisions (artifact).\n\nArtifacts demand more rigor because they have downstream consumers, both human and automated. An error in a deliverable affects a single task; an error in an artifact propagates to everything that depends on it.",
+    "crumbs": [
+      "Part I — From Response to Artifact",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Chapter 2 — Response, Deliverable, and Artifact</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/02-response-deliverable-artifact.html#criteria-for-artifact-status",
+    "href": "chapters/02-response-deliverable-artifact.html#criteria-for-artifact-status",
+    "title": "4  Chapter 2 — Response, Deliverable, and Artifact",
+    "section": "4.4 Criteria for Artifact Status",
+    "text": "4.4 Criteria for Artifact Status\nSomething becomes an artifact when it meets these conditions:\n\nReusability — The output is designed to be used more than once, by more than one consumer.\nIdentifiability — The output has a name, a location, or an identifier that allows it to be referenced.\nStability — The output has a defined interface or schema that consumers can rely on.\nGovernance — The output has a version, an owner, and a change process.\nValidation — The output has explicit criteria for correctness, completeness, and quality.\n\nWithout these properties, an output remains a response or deliverable. With them, it becomes a true artifact — a building block in a larger system.",
+    "crumbs": [
+      "Part I — From Response to Artifact",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Chapter 2 — Response, Deliverable, and Artifact</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/02-response-deliverable-artifact.html#summary",
+    "href": "chapters/02-response-deliverable-artifact.html#summary",
+    "title": "4  Chapter 2 — Response, Deliverable, and Artifact",
+    "section": "4.5 Summary",
+    "text": "4.5 Summary\nUnderstanding the distinction between responses, deliverables, and artifacts is foundational to building robust LLM-augmented systems. Responses are ephemeral; deliverables are purposeful; artifacts are durable. The investment in validation, structure, and governance should scale accordingly: light for responses, moderate for deliverables, rigorous for artifacts.",
+    "crumbs": [
+      "Part I — From Response to Artifact",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Chapter 2 — Response, Deliverable, and Artifact</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/03-artifact-contract.html",
+    "href": "chapters/03-artifact-contract.html",
+    "title": "5  Chapter 3 — The Artifact Contract",
+    "section": "",
+    "text": "5.1 What Is an Artifact Contract?\nEvery artifact carries an implicit or explicit contract between its producer and its consumer. This contract answers six questions:\nWhen these elements are defined, the artifact can be generated, validated, and consumed with confidence. When they are undefined, quality becomes a matter of chance.",
+    "crumbs": [
+      "Part I — From Response to Artifact",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Chapter 3 — The Artifact Contract</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/03-artifact-contract.html#what-is-an-artifact-contract",
+    "href": "chapters/03-artifact-contract.html#what-is-an-artifact-contract",
+    "title": "5  Chapter 3 — The Artifact Contract",
+    "section": "",
+    "text": "Purpose — What is this artifact for?\nStructure — What shape must this artifact take?\nConstraints — What rules must this artifact obey?\nQuality criteria — What makes this artifact good?\nValidation method — How do we check the artifact?\nDownstream use — Who or what will consume this artifact, and how?",
+    "crumbs": [
+      "Part I — From Response to Artifact",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Chapter 3 — The Artifact Contract</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/03-artifact-contract.html#purpose",
+    "href": "chapters/03-artifact-contract.html#purpose",
+    "title": "5  Chapter 3 — The Artifact Contract",
+    "section": "5.2 Purpose",
+    "text": "5.2 Purpose\nThe purpose of an artifact is its reason for existence. A purpose statement might be:\n\n“This artifact describes the API contract for the payment service, enabling frontend and backend teams to develop independently.”\n\nPurpose drives everything else. An artifact whose purpose is unclear cannot be correctly validated, because there is no standard for what “correct” means.",
+    "crumbs": [
+      "Part I — From Response to Artifact",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Chapter 3 — The Artifact Contract</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/03-artifact-contract.html#structure",
+    "href": "chapters/03-artifact-contract.html#structure",
+    "title": "5  Chapter 3 — The Artifact Contract",
+    "section": "5.3 Structure",
+    "text": "5.3 Structure\nStructure defines the form of the artifact. This may be:\n\nA prose format with section headings (for a report)\nA JSON Schema (for a data artifact)\nA function signature (for a code artifact)\nA template with placeholders (for a blueprint artifact)\n\nStructure should be as explicit as possible. The more ambiguity in the structure, the more variation there will be in generated artifacts, and the harder validation becomes.",
+    "crumbs": [
+      "Part I — From Response to Artifact",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Chapter 3 — The Artifact Contract</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/03-artifact-contract.html#constraints",
+    "href": "chapters/03-artifact-contract.html#constraints",
+    "title": "5  Chapter 3 — The Artifact Contract",
+    "section": "5.4 Constraints",
+    "text": "5.4 Constraints\nConstraints are rules the artifact must obey. They include:\n\nFormat constraints — Must be valid JSON, must use YAML, must follow Markdown conventions.\nNaming constraints — Variables must use camelCase, files must use kebab-case.\nDomain constraints — Dates must be in ISO 8601, currency amounts must be in cents.\nConsistency constraints — References must resolve, IDs must be unique, cross-references must match.\n\nConstraints are the sharpest tool for improving generation quality. Every constraint reduces the space of possible outputs, making it easier for the model to hit the target.",
+    "crumbs": [
+      "Part I — From Response to Artifact",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Chapter 3 — The Artifact Contract</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/03-artifact-contract.html#quality-criteria",
+    "href": "chapters/03-artifact-contract.html#quality-criteria",
+    "title": "5  Chapter 3 — The Artifact Contract",
+    "section": "5.5 Quality Criteria",
+    "text": "5.5 Quality Criteria\nQuality criteria define what “good” looks like for this artifact. They go beyond structural validity to capture:\n\nCompleteness — Are all required elements present?\nCorrectness — Are the values accurate?\nClarity — Is the artifact understandable by its intended audience?\nConsistency — Does it follow conventions?\nEfficiency — Is it unnecessarily verbose or redundant?\n\nDifferent artifact types weigh these criteria differently. A code artifact prioritizes correctness; a report artifact prioritizes clarity.",
+    "crumbs": [
+      "Part I — From Response to Artifact",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Chapter 3 — The Artifact Contract</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/03-artifact-contract.html#validation-method",
+    "href": "chapters/03-artifact-contract.html#validation-method",
+    "title": "5  Chapter 3 — The Artifact Contract",
+    "section": "5.6 Validation Method",
+    "text": "5.6 Validation Method\nThe validation method specifies how the artifact will be checked. Options include:\n\nSchema validation — Check against a formal schema (JSON Schema, XSD, etc.)\nLinting — Check against style and convention rules\nTesting — Execute code and check behavior\nReview — Human inspection for qualitative criteria\nCombination — Multiple methods in sequence\n\nThe validation method should be specified at the contract level so that both producer and consumer agree on how acceptance is determined.",
+    "crumbs": [
+      "Part I — From Response to Artifact",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Chapter 3 — The Artifact Contract</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/03-artifact-contract.html#downstream-use",
+    "href": "chapters/03-artifact-contract.html#downstream-use",
+    "title": "5  Chapter 3 — The Artifact Contract",
+    "section": "5.7 Downstream Use",
+    "text": "5.7 Downstream Use\nFinally, the contract should specify what happens to the artifact after it is accepted:\n\nIs it stored in a database?\nIs it passed to another system?\nIs it presented to a human?\nIs it used as input for further generation?\n\nUnderstanding downstream use helps the producer optimize for the right properties. An artifact that will be parsed by a machine needs different properties than one that will be read by a human.",
+    "crumbs": [
+      "Part I — From Response to Artifact",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Chapter 3 — The Artifact Contract</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/03-artifact-contract.html#summary",
+    "href": "chapters/03-artifact-contract.html#summary",
+    "title": "5  Chapter 3 — The Artifact Contract",
+    "section": "5.8 Summary",
+    "text": "5.8 Summary\nThe artifact contract is the single most important tool for managing LLM-generated outputs. It transforms generation from a blind process into a targeted one, aligning the model’s output with the consumer’s needs. Every artifact should have a contract, whether that contract is formalized in a schema, encoded in a prompt, or documented in a specification.",
+    "crumbs": [
+      "Part I — From Response to Artifact",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Chapter 3 — The Artifact Contract</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/04-purpose-format-medium.html",
+    "href": "chapters/04-purpose-format-medium.html",
+    "title": "6  Chapter 4 — Purpose, Format, and Medium",
+    "section": "",
+    "text": "6.1 The Triad of Output Design\nEvery artifact is shaped by three interdependent choices: its purpose (why it exists), its format (how it is structured), and its medium (how it is conveyed). Getting this triad right is the difference between an artifact that works and one that frustrates.\nPurpose drives format — a decision record needs different structure than a tutorial. Format constrains medium — a JSON artifact cannot be rendered as prose. Medium influences purpose — an artifact destined for a command-line interface has different requirements than one destined for a web dashboard.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Chapter 4 — Purpose, Format, and Medium</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/04-purpose-format-medium.html#prose",
+    "href": "chapters/04-purpose-format-medium.html#prose",
+    "title": "6  Chapter 4 — Purpose, Format, and Medium",
+    "section": "6.2 Prose",
+    "text": "6.2 Prose\nProse is the default medium for LLM output, and for good reason: it is flexible, expressive, and requires no special tooling to produce. But prose has weaknesses: it is ambiguous, hard to validate automatically, and prone to inconsistency.\nProse works best for: - Explanations and tutorials - Narrative summaries - Persuasive or exploratory content - Content where tone and voice matter\nProse works poorly for: - Data that needs to be parsed - Instructions that must be followed precisely - Content that will be processed by other tools",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Chapter 4 — Purpose, Format, and Medium</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/04-purpose-format-medium.html#markdown",
+    "href": "chapters/04-purpose-format-medium.html#markdown",
+    "title": "6  Chapter 4 — Purpose, Format, and Medium",
+    "section": "6.3 Markdown",
+    "text": "6.3 Markdown\nMarkdown occupies a sweet spot between prose and structured format. It is human-readable, widely supported, and expressive enough for most document needs. With extensions like tables, fenced code blocks, and callout blocks, Markdown can handle a surprising range of artifact types.\nMarkdown works best for: - Documentation and README files - Reports with mixed content (prose, code, data) - Lightweight structured documents - Content that will be rendered on the web",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Chapter 4 — Purpose, Format, and Medium</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/04-purpose-format-medium.html#json",
+    "href": "chapters/04-purpose-format-medium.html#json",
+    "title": "6  Chapter 4 — Purpose, Format, and Medium",
+    "section": "6.4 JSON",
+    "text": "6.4 JSON\nJSON is the lingua franca of machine-to-machine communication. It is universally parseable, has strong tooling support, and can represent complex nested structures. JSON’s main weakness for LLM generation is that it requires exact syntax — a missing comma or extra trailing comma breaks the entire artifact.\nJSON works best for: - Data interchange between systems - Configuration files - Structured records and datasets - API responses and requests",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Chapter 4 — Purpose, Format, and Medium</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/04-purpose-format-medium.html#yaml",
+    "href": "chapters/04-purpose-format-medium.html#yaml",
+    "title": "6  Chapter 4 — Purpose, Format, and Medium",
+    "section": "6.5 YAML",
+    "text": "6.5 YAML\nYAML is more human-readable than JSON and supports comments, making it suitable for configuration that humans will edit. However, YAML’s reliance on indentation makes it error-prone for LLM generation, as whitespace errors are common.\nYAML works best for: - Configuration files - Workflow definitions (e.g., CI/CD pipelines) - Specifications that benefit from comments - Data where readability matters more than parse strictness",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Chapter 4 — Purpose, Format, and Medium</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/04-purpose-format-medium.html#table",
+    "href": "chapters/04-purpose-format-medium.html#table",
+    "title": "6  Chapter 4 — Purpose, Format, and Medium",
+    "section": "6.6 Table",
+    "text": "6.6 Table\nTables organize information in rows and columns, making them ideal for comparative, reference, and lookup content. In Markdown, tables are straightforward to produce but limited in expressiveness (no merged cells, limited formatting). For complex tabular data, CSV or JSON arrays are often better.\nTables work best for: - Comparison of options or alternatives - Reference data (e.g., API endpoints, configuration parameters) - Structured results and summaries - Lookup content",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Chapter 4 — Purpose, Format, and Medium</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/04-purpose-format-medium.html#code",
+    "href": "chapters/04-purpose-format-medium.html#code",
+    "title": "6  Chapter 4 — Purpose, Format, and Medium",
+    "section": "6.7 Code",
+    "text": "6.7 Code\nCode is a special category of artifact: it must be executable, syntactically valid, and semantically correct. Code artifacts benefit from the strictest validation — compilation, linting, and testing — because errors are not just cosmetic but functional.\nCode works best for: - Standalone scripts and tools - Library functions and modules - Configuration that is itself code (e.g., Terraform, Makefile) - Test cases and fixtures",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Chapter 4 — Purpose, Format, and Medium</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/04-purpose-format-medium.html#report",
+    "href": "chapters/04-purpose-format-medium.html#report",
+    "title": "6  Chapter 4 — Purpose, Format, and Medium",
+    "section": "6.8 Report",
+    "text": "6.8 Report\nReports combine multiple content types — prose, tables, code, data — into a coherent document. They are the most complex artifact type to generate because they require coherent structure, consistent formatting, and a logical narrative flow.\nReports work best for: - Analysis results and findings - Evaluation summaries - Decision briefs - Status updates and progress reviews",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Chapter 4 — Purpose, Format, and Medium</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/04-purpose-format-medium.html#executable-artifact",
+    "href": "chapters/04-purpose-format-medium.html#executable-artifact",
+    "title": "6  Chapter 4 — Purpose, Format, and Medium",
+    "section": "6.9 Executable Artifact",
+    "text": "6.9 Executable Artifact\nAn executable artifact is one that can be run directly: a shell script, a compiled binary, a notebook, or a workflow definition. The defining characteristic is that the artifact’s purpose is fulfilled through execution, not reading.\nExecutable artifacts require the most rigorous validation because their failure modes are operational — they crash, produce wrong results, or corrupt data.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Chapter 4 — Purpose, Format, and Medium</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/04-purpose-format-medium.html#medium-literacy",
+    "href": "chapters/04-purpose-format-medium.html#medium-literacy",
+    "title": "6  Chapter 4 — Purpose, Format, and Medium",
+    "section": "6.10 Medium Literacy",
+    "text": "6.10 Medium Literacy\nChoosing the right medium is a skill. The key principles are:\n\nMatch medium to consumer — Machines get JSON or YAML; humans get prose or Markdown.\nPrefer the most constrained medium — If the data is tabular, use a table, not prose.\nConsider the validation tooling — If you have a JSON Schema validator, use JSON.\nThink about the editing path — Will humans edit this? If so, prefer YAML over JSON.\nPlan for rendering — How will this artifact be presented? Choose a medium that supports the target presentation.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Chapter 4 — Purpose, Format, and Medium</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/04-purpose-format-medium.html#summary",
+    "href": "chapters/04-purpose-format-medium.html#summary",
+    "title": "6  Chapter 4 — Purpose, Format, and Medium",
+    "section": "6.11 Summary",
+    "text": "6.11 Summary\nPurpose, format, and medium form an interdependent triad. The right choices reduce ambiguity, simplify validation, and improve the consumer’s experience. The wrong choices create friction at every stage of the artifact lifecycle. The discipline of output design is, at its core, the discipline of making these choices deliberately.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Chapter 4 — Purpose, Format, and Medium</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/05-completeness-granularity-coverage.html",
+    "href": "chapters/05-completeness-granularity-coverage.html",
+    "title": "7  Chapter 5 — Completeness, Granularity, and Coverage",
+    "section": "",
+    "text": "7.1 Three Dimensions of Thoroughness\nWhen evaluating an artifact, we care about how thorough it is. Thoroughness breaks down into three dimensions:\nAn artifact can be complete but too coarse-grained to be useful. It can have excellent coverage but missing critical details. Understanding these three dimensions — and how they interact — is essential for specifying and validating artifacts.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Chapter 5 — Completeness, Granularity, and Coverage</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/05-completeness-granularity-coverage.html#three-dimensions-of-thoroughness",
+    "href": "chapters/05-completeness-granularity-coverage.html#three-dimensions-of-thoroughness",
+    "title": "7  Chapter 5 — Completeness, Granularity, and Coverage",
+    "section": "",
+    "text": "Completeness — Are all required parts present?\nGranularity — At what level of detail are those parts expressed?\nCoverage — How broad is the artifact’s scope?",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Chapter 5 — Completeness, Granularity, and Coverage</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/05-completeness-granularity-coverage.html#completeness",
+    "href": "chapters/05-completeness-granularity-coverage.html#completeness",
+    "title": "7  Chapter 5 — Completeness, Granularity, and Coverage",
+    "section": "7.2 Completeness",
+    "text": "7.2 Completeness\nCompleteness answers the question: Does this artifact have everything it should? Completeness is always relative to a specification. A JSON artifact is complete if it contains all required fields per its schema. A report is complete if it contains all required sections. A plan is complete if it includes all necessary steps.\nCompleteness is the easiest dimension to validate because it is binary: either the required elements are present or they are not. Schema validation, template checking, and checklist verification all target completeness.\nCommon completeness failures: - Missing sections — A report without a methodology section - Missing fields — A JSON object without required keys - Missing steps — A plan that skips from analysis to deployment without implementation - Missing context — An artifact that assumes knowledge the consumer doesn’t have",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Chapter 5 — Completeness, Granularity, and Coverage</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/05-completeness-granularity-coverage.html#granularity",
+    "href": "chapters/05-completeness-granularity-coverage.html#granularity",
+    "title": "7  Chapter 5 — Completeness, Granularity, and Coverage",
+    "section": "7.3 Granularity",
+    "text": "7.3 Granularity\nGranularity answers the question: At what level of detail is this artifact expressed? Granularity is a spectrum:\nCoarse &lt;—————————————————————————————&gt; Fine\n  |                                      |\n  Overview                            Exhaustive\n  High-level                          Line-by-line\n  Abstract                            Concrete\nThe right granularity depends on the consumer’s needs. A project sponsor may need coarse granularity — milestones and deliverables. A developer needs fine granularity — specific functions, interfaces, and data structures.\nGranularity problems typically manifest as: - Too coarse — The artifact says what but not how, leaving the consumer without enough information to act. - Too fine — The artifact buries the reader in details, obscuring the main points and making the artifact harder to consume. - Inconsistent — Some parts are detailed while others are vague, suggesting uneven attention or understanding.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Chapter 5 — Completeness, Granularity, and Coverage</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/05-completeness-granularity-coverage.html#coverage",
+    "href": "chapters/05-completeness-granularity-coverage.html#coverage",
+    "title": "7  Chapter 5 — Completeness, Granularity, and Coverage",
+    "section": "7.4 Coverage",
+    "text": "7.4 Coverage\nCoverage answers the question: How broadly does this artifact address its domain? Coverage is about scope — what is included and, equally importantly, what is excluded.\nConsider a requirements document for a payment system: - Narrow coverage: Focuses only on credit card payments - Medium coverage: Covers credit cards, debit cards, and bank transfers - Broad coverage: Covers all payment methods, refunds, disputes, reconciliation, fraud detection, and reporting\nCoverage failures include: - Scope gaps — Important areas are not addressed - Over-scoping — The artifact tries to cover too much, becoming superficial - Edge case blindness — Normal cases are covered but boundary conditions are ignored - Assumption overload — The artifact implicitly relies on unstated coverage decisions",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Chapter 5 — Completeness, Granularity, and Coverage</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/05-completeness-granularity-coverage.html#balancing-the-three-dimensions",
+    "href": "chapters/05-completeness-granularity-coverage.html#balancing-the-three-dimensions",
+    "title": "7  Chapter 5 — Completeness, Granularity, and Coverage",
+    "section": "7.5 Balancing the Three Dimensions",
+    "text": "7.5 Balancing the Three Dimensions\nCompleteness, granularity, and coverage trade off against each other. An artifact can be:\n\nComplete and coarse — All sections present but each is high-level. Good for an executive summary.\nComplete and fine-grained — All sections present with deep detail. Good for a technical specification.\nIncomplete but broad — Covers many topics but misses details in each. This is the most dangerous state because the breadth creates an illusion of thoroughness.\nComplete and broad but coarse — Covers everything but at a superficial level. This is a survey, not a specification.\n\nThe key insight is that the three dimensions must be specified together. Telling a model “be thorough” is not enough. You must specify what thorough means in each dimension for the specific artifact.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Chapter 5 — Completeness, Granularity, and Coverage</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/05-completeness-granularity-coverage.html#specifying-completeness-granularity-and-coverage",
+    "href": "chapters/05-completeness-granularity-coverage.html#specifying-completeness-granularity-and-coverage",
+    "title": "7  Chapter 5 — Completeness, Granularity, and Coverage",
+    "section": "7.6 Specifying Completeness, Granularity, and Coverage",
+    "text": "7.6 Specifying Completeness, Granularity, and Coverage\nTo control these dimensions in generation:\n\nFor completeness: Provide a checklist of required elements, or a template with required sections.\nFor granularity: Specify the target depth. “Describe the architecture at the service level, not the function level.”\nFor coverage: Define the scope boundaries explicitly. “Cover authentication, authorization, and auditing. Do not cover deployment or monitoring.”\n\nWhen these specifications are included in the artifact contract, the model can target the right level of thoroughness, and validation can check that it was achieved.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Chapter 5 — Completeness, Granularity, and Coverage</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/05-completeness-granularity-coverage.html#summary",
+    "href": "chapters/05-completeness-granularity-coverage.html#summary",
+    "title": "7  Chapter 5 — Completeness, Granularity, and Coverage",
+    "section": "7.7 Summary",
+    "text": "7.7 Summary\nCompleteness, granularity, and coverage are the three dimensions of artifact thoroughness. They trade off against each other and must be specified together. An artifact that is complete at the wrong granularity or covers the wrong scope is not useful, no matter how well-formed it is.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Chapter 5 — Completeness, Granularity, and Coverage</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/06-constraints-conventions-acceptance.html",
+    "href": "chapters/06-constraints-conventions-acceptance.html",
+    "title": "8  Chapter 6 — Constraints, Conventions, and Acceptance Criteria",
+    "section": "",
+    "text": "8.1 The Three Layers of Specification\nEvery artifact operates within a hierarchy of rules. At the base are constraints — hard rules that cannot be violated. Above them are conventions — soft rules that should be followed but may be overridden for good reason. At the top are acceptance criteria — the tests that determine whether the artifact passes or fails.\nUnderstanding this hierarchy is critical because each layer calls for a different approach to specification, enforcement, and repair.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Chapter 6 — Constraints, Conventions, and Acceptance Criteria</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/06-constraints-conventions-acceptance.html#constraints",
+    "href": "chapters/06-constraints-conventions-acceptance.html#constraints",
+    "title": "8  Chapter 6 — Constraints, Conventions, and Acceptance Criteria",
+    "section": "8.2 Constraints",
+    "text": "8.2 Constraints\nConstraints are non-negotiable. They include:\nFormat constraints: “The output must be valid JSON.” “Dates must be in ISO 8601 format.” “Numbers must be integers, not strings.”\nStructural constraints: “The object must have exactly these three keys.” “The array must contain at least one element.” “The schema must include a $ref or a type field, not both.”\nDomain constraints: “Transaction amounts must be positive.” “Email addresses must contain an @ symbol.” “Status must be one of: pending, active, completed, failed.”\nConstraints should be specified with enough precision that they can be validated automatically. A constraint that cannot be tested is not a constraint — it is a wish.\nIn prompt engineering, constraints are most effective when they are: - Specific: “Output valid JSON” is better than “output structured data.” - Concrete: “Use snake_case for keys” is better than “use standard naming.” - Verifiable: Each constraint should suggest a validation check.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Chapter 6 — Constraints, Conventions, and Acceptance Criteria</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/06-constraints-conventions-acceptance.html#conventions",
+    "href": "chapters/06-constraints-conventions-acceptance.html#conventions",
+    "title": "8  Chapter 6 — Constraints, Conventions, and Acceptance Criteria",
+    "section": "8.3 Conventions",
+    "text": "8.3 Conventions\nConventions are guidelines that improve consistency and readability. Unlike constraints, they can be violated when the situation warrants, but violations should be rare and intentional.\nExamples of conventions: - Naming: Variable names in camelCase, file names in kebab-case - Style: Use Oxford comma, prefer active voice, limit paragraph length - Organization: Start with the most important information, put details after - Tone: Formal for documentation, conversational for internal notes\nConventions are best communicated through examples and anti-examples: &gt; “Use the Oxford comma: ‘A, B, and C’ not ‘A, B and C’.” &gt; “Use present tense: ‘the function returns a value’ not ‘the function will return a value’.”\nConventions cannot be validated as strictly as constraints, but they can be checked with linters and style checkers. The response to a convention violation should be a warning, not a rejection.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Chapter 6 — Constraints, Conventions, and Acceptance Criteria</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/06-constraints-conventions-acceptance.html#acceptance-criteria",
+    "href": "chapters/06-constraints-conventions-acceptance.html#acceptance-criteria",
+    "title": "8  Chapter 6 — Constraints, Conventions, and Acceptance Criteria",
+    "section": "8.4 Acceptance Criteria",
+    "text": "8.4 Acceptance Criteria\nAcceptance criteria are the tests that determine whether an artifact is accepted. They combine constraints and conventions with domain-specific judgments:\n\n“The report is accepted if: 1. All required sections are present (constraint check). 2. All data values match their sources (accuracy check). 3. The tone is professional and consistent (convention check). 4. The recommendations are actionable and prioritized (quality check). 5. The report fits within 3 pages (size constraint).”\n\nAcceptance criteria serve two purposes. First, they communicate to the generator what “done” looks like. Second, they provide the basis for acceptance testing — if the criteria are met, the artifact is accepted.\nIn systems that use repair loops (see Chapter 11), acceptance criteria also tell the repair process what needs to be fixed. An artifact that fails acceptance criteria can be repaired by addressing the specific failures.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Chapter 6 — Constraints, Conventions, and Acceptance Criteria</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/06-constraints-conventions-acceptance.html#writing-good-acceptance-criteria",
+    "href": "chapters/06-constraints-conventions-acceptance.html#writing-good-acceptance-criteria",
+    "title": "8  Chapter 6 — Constraints, Conventions, and Acceptance Criteria",
+    "section": "8.5 Writing Good Acceptance Criteria",
+    "text": "8.5 Writing Good Acceptance Criteria\nGood acceptance criteria are:\n\nTestable — Each criterion can be objectively evaluated.\nAtomic — Each criterion tests one thing.\nComplete — Together, the criteria cover what matters.\nPrioritized — Must-have vs nice-to-have are distinguished.\nStable — Criteria don’t change once the generation starts.\n\nBad acceptance criteria are vague, subjective, or untestable: &gt; ❌ “The report should be good.” &gt; ✅ “The report has no spelling errors, all sections are present, data matches sources, and recommendations include rationale.”",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Chapter 6 — Constraints, Conventions, and Acceptance Criteria</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/06-constraints-conventions-acceptance.html#the-interaction-between-layers",
+    "href": "chapters/06-constraints-conventions-acceptance.html#the-interaction-between-layers",
+    "title": "8  Chapter 6 — Constraints, Conventions, and Acceptance Criteria",
+    "section": "8.6 The Interaction Between Layers",
+    "text": "8.6 The Interaction Between Layers\nConstraints, conventions, and acceptance criteria work together. A strong set of constraints reduces the need for conventions (the format is already locked down). Clear conventions make acceptance criteria simpler (consistency is already handled). Well-defined acceptance criteria make repair loops more effective (the target is precise).\nIn practice, it is useful to: 1. Start with constraints — get the format and structure right. 2. Add conventions — ensure consistency and readability. 3. Define acceptance criteria — determine when the artifact is done. 4. Iterate — as you learn what goes wrong, strengthen the weakest layer.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Chapter 6 — Constraints, Conventions, and Acceptance Criteria</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/06-constraints-conventions-acceptance.html#summary",
+    "href": "chapters/06-constraints-conventions-acceptance.html#summary",
+    "title": "8  Chapter 6 — Constraints, Conventions, and Acceptance Criteria",
+    "section": "8.7 Summary",
+    "text": "8.7 Summary\nConstraints are hard rules, conventions are soft guidelines, and acceptance criteria are the tests that determine acceptance. Together they form the specification layer of the artifact contract. Investing in clear, testable specifications at all three levels pays dividends throughout the artifact lifecycle — in generation quality, validation efficiency, and repair effectiveness.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Chapter 6 — Constraints, Conventions, and Acceptance Criteria</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/07-structured-output-controlled-generation.html",
+    "href": "chapters/07-structured-output-controlled-generation.html",
+    "title": "9  Chapter 7 — Structured Output as Controlled Generation",
+    "section": "",
+    "text": "9.1 The Case for Structure\nUnstructured generation is a gamble. When a model produces free-form prose, the consumer has no guarantee about what will appear, in what order, or in what form. The model might include the right information, or it might not. It might follow instructions, or it might drift. The consumer’s only recourse is to read the output and judge.\nStructured generation changes this. By constraining the output to a defined form, we shift from hope to expectation. We know what the output will look like; the only question is whether the content is correct.\nStructured output is not about restricting the model’s capabilities. It is about directing them. The model retains its full generative power, but it applies that power within a frame that makes the results predictable, parseable, and provable.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>9</span>  <span class='chapter-title'>Chapter 7 — Structured Output as Controlled Generation</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/07-structured-output-controlled-generation.html#why-structure-reduces-ambiguity",
+    "href": "chapters/07-structured-output-controlled-generation.html#why-structure-reduces-ambiguity",
+    "title": "9  Chapter 7 — Structured Output as Controlled Generation",
+    "section": "9.2 Why Structure Reduces Ambiguity",
+    "text": "9.2 Why Structure Reduces Ambiguity\nAmbiguity is the enemy of automated processing. Consider these two outputs:\n\nUnstructured: “The function takes a user object and returns a boolean. It checks if the user is active and if their subscription hasn’t expired.”\n\n\nStructured:\n{\n  \"name\": \"isActiveUser\",\n  \"parameters\": [\n    {\"name\": \"user\", \"type\": \"User\"}\n  ],\n  \"returns\": {\"type\": \"boolean\"},\n  \"logic\": \"user.active && user.subscriptionExpiry &gt; now()\"\n}\n\nThe structured version leaves no room for interpretation. The parameter types are explicit. The return type is declared. The logic is expressed in a form that can be checked. A downstream system can parse this output and act on it without guesswork.\nStructure reduces ambiguity in several ways:\n\nExplicit slots — Structure defines where information goes, so nothing is hidden in prose.\nConsistent ordering — Structure defines the sequence, so consumers know where to look.\nType information — Structure declares what kinds of values are expected, enabling type checking.\nOptionality markers — Structure distinguishes required from optional elements.\nReference points — Named fields serve as anchors for validation and repair feedback.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>9</span>  <span class='chapter-title'>Chapter 7 — Structured Output as Controlled Generation</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/07-structured-output-controlled-generation.html#why-structure-improves-validation",
+    "href": "chapters/07-structured-output-controlled-generation.html#why-structure-improves-validation",
+    "title": "9  Chapter 7 — Structured Output as Controlled Generation",
+    "section": "9.3 Why Structure Improves Validation",
+    "text": "9.3 Why Structure Improves Validation\nValidation is fundamentally about checking whether an output conforms to expectations. Structure makes this check mechanical. Instead of reading the output and forming a subjective judgment, a validator can:\n\nParse the structure (e.g., load the JSON).\nCheck required fields exist.\nVerify field types.\nTest field values against allowed ranges or patterns.\nCheck cross-field consistency.\n\nEach of these checks can be automated. The result is validation that is fast, consistent, and repeatable. Unstructured output, by contrast, requires human reading, human judgment, and costly manual review.\nStructure also enables partial validation. When a structured artifact fails validation, the validator can report exactly which field failed and why. This targeted feedback is essential for repair loops (Chapter 11).",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>9</span>  <span class='chapter-title'>Chapter 7 — Structured Output as Controlled Generation</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/07-structured-output-controlled-generation.html#controlled-generation-techniques",
+    "href": "chapters/07-structured-output-controlled-generation.html#controlled-generation-techniques",
+    "title": "9  Chapter 7 — Structured Output as Controlled Generation",
+    "section": "9.4 Controlled Generation Techniques",
+    "text": "9.4 Controlled Generation Techniques\nSeveral techniques exist for producing structured output from LLMs:\nConstrained decoding — Techniques like grammar-based sampling or logit masking that force the model to produce tokens that conform to a grammar or schema. These produce valid output by construction but require specialized inference infrastructure.\nSchema-guided prompting — Including the target schema in the prompt with instructions to populate it. This is the most widely accessible approach and works well for moderate complexity. The trade-off is that validity is not guaranteed — the model may occasionally produce malformed output.\nMulti-step generation — Generating output in stages: first the structure, then the content for each field. This reduces cognitive load on a single generation step and allows for intermediate validation.\nFormat enforcement — Using system-level tools (e.g., JSON mode, tool calling APIs) that guarantee the output format even if the content is wrong. Many model providers now offer structured output modes that handle parsing and schema enforcement.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>9</span>  <span class='chapter-title'>Chapter 7 — Structured Output as Controlled Generation</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/07-structured-output-controlled-generation.html#the-cost-of-no-structure",
+    "href": "chapters/07-structured-output-controlled-generation.html#the-cost-of-no-structure",
+    "title": "9  Chapter 7 — Structured Output as Controlled Generation",
+    "section": "9.5 The Cost of No Structure",
+    "text": "9.5 The Cost of No Structure\nOperating without structure carries real costs:\n\nManual review overhead — Every output must be read by a human.\nInconsistent consumption — Downstream systems cannot reliably parse free-form output.\nUnreliable repair — Without structure, it is unclear what to fix when output is wrong.\nNo automated testing — Without parsable output, integration tests must rely on fragile text matching.\nScaling limits — Unstructured generation does not scale to high-volume or real-time applications.\n\nThe decision to invest in structured output is a decision about where in the quality-vs-effort curve you want to operate. Structure shifts the curve: more effort upfront (schema design), less effort per generation (automated validation), and higher reliability overall.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>9</span>  <span class='chapter-title'>Chapter 7 — Structured Output as Controlled Generation</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/07-structured-output-controlled-generation.html#summary",
+    "href": "chapters/07-structured-output-controlled-generation.html#summary",
+    "title": "9  Chapter 7 — Structured Output as Controlled Generation",
+    "section": "9.6 Summary",
+    "text": "9.6 Summary\nStructured output transforms LLM generation from an unpredictable process into a controlled one. By reducing ambiguity, enabling automated validation, and providing clear targets for repair, structure is the foundation upon which reliable LLM-based systems are built. The techniques for achieving structured output range from simple prompting to advanced constrained decoding, but the principle is the same: constrain the form to liberate the content.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>9</span>  <span class='chapter-title'>Chapter 7 — Structured Output as Controlled Generation</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/08-schemas-tables-markdown-dsls.html",
+    "href": "chapters/08-schemas-tables-markdown-dsls.html",
+    "title": "10  Chapter 8 — Schemas, Tables, Markdown, and DSLs",
+    "section": "",
+    "text": "10.1 A Spectrum of Structured Formats\nStructured output is not a single thing. It is a family of approaches, each with different trade-offs in expressiveness, simplicity, and validation power. Understanding the spectrum helps in choosing the right level of structure for each artifact.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Chapter 8 — Schemas, Tables, Markdown, and DSLs</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/08-schemas-tables-markdown-dsls.html#json-schema",
+    "href": "chapters/08-schemas-tables-markdown-dsls.html#json-schema",
+    "title": "10  Chapter 8 — Schemas, Tables, Markdown, and DSLs",
+    "section": "10.2 JSON Schema",
+    "text": "10.2 JSON Schema\nJSON Schema is the most powerful tool for defining and validating structured data. It allows you to specify:\n\nType constraints: string, integer, object, array, etc.\nRequired fields: Which keys must be present.\nValue constraints: Minimum/maximum, pattern matching, enum values.\nStructural constraints: Min/max array length, property dependencies, conditional schemas.\nReferences: Reusable schema components via $ref.\n\nA typical JSON Schema for a simple specification artifact might look like:\n{\n  \"$schema\": \"http://json-schema.org/draft-07/schema#\",\n  \"type\": \"object\",\n  \"required\": [\"name\", \"version\", \"specs\"],\n  \"properties\": {\n    \"name\": {\"type\": \"string\"},\n    \"version\": {\"type\": \"string\", \"pattern\": \"^\\\\d+\\\\.\\\\d+\\\\.\\\\d+$\"},\n    \"specs\": {\n      \"type\": \"array\",\n      \"minItems\": 1,\n      \"items\": {\n        \"type\": \"object\",\n        \"required\": [\"id\", \"type\", \"description\"],\n        \"properties\": {\n          \"id\": {\"type\": \"string\"},\n          \"type\": {\"enum\": [\"functional\", \"non-functional\", \"constraint\"]},\n          \"description\": {\"type\": \"string\"}\n        }\n      }\n    }\n  }\n}\nJSON Schema is ideal for artifacts that will be consumed by other tools, validated automatically, or stored in databases. Its richness comes at the cost of verbosity — writing good schemas requires effort.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Chapter 8 — Schemas, Tables, Markdown, and DSLs</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/08-schemas-tables-markdown-dsls.html#yaml-and-frontmatter",
+    "href": "chapters/08-schemas-tables-markdown-dsls.html#yaml-and-frontmatter",
+    "title": "10  Chapter 8 — Schemas, Tables, Markdown, and DSLs",
+    "section": "10.3 YAML and Frontmatter",
+    "text": "10.3 YAML and Frontmatter\nYAML is JSON’s more human-friendly cousin. It is particularly useful in combination with Markdown, where YAML frontmatter provides structured metadata at the top of a document:\n---\ntitle: \"API Design Review\"\nauthor: \"Norah Jones\"\ndate: 2026-04-29\nstatus: draft\ntags: [api, review, architecture]\n---\nThis pattern — structured frontmatter plus free-form body — is a powerful hybrid. The frontmatter handles metadata that needs to be parsed and indexed; the body handles content that benefits from human-readable prose.\nYAML’s weaknesses for LLM generation include its sensitivity to indentation and its complex rules for multiline strings, escaping, and type inference. These can be mitigated by using constrained generation or by converting to JSON after generation.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Chapter 8 — Schemas, Tables, Markdown, and DSLs</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/08-schemas-tables-markdown-dsls.html#tables-markdown-and-beyond",
+    "href": "chapters/08-schemas-tables-markdown-dsls.html#tables-markdown-and-beyond",
+    "title": "10  Chapter 8 — Schemas, Tables, Markdown, and DSLs",
+    "section": "10.4 Tables (Markdown and Beyond)",
+    "text": "10.4 Tables (Markdown and Beyond)\nTables are the natural format for comparative, referential, and lookup data. A Markdown table is simple to generate and easy for humans to scan:\n\n\n\nEndpoint\nMethod\nAuth\nRate Limit\n\n\n\n\n/api/users\nGET\nBearer\n100/min\n\n\n/api/users/:id\nGET\nBearer\n100/min\n\n\n/api/users\nPOST\nBearer + Admin\n30/min\n\n\n\nFor more complex tabular data, CSV or TSV provide better machine readability, while HTML tables support richer formatting and accessibility features.\nThe key discipline for tables is defining the column schema — the set of columns, their types, and their constraints — before generation. This converts table generation from a free-form writing task into a controlled data-filling task.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Chapter 8 — Schemas, Tables, Markdown, and DSLs</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/08-schemas-tables-markdown-dsls.html#blueprint-kernels",
+    "href": "chapters/08-schemas-tables-markdown-dsls.html#blueprint-kernels",
+    "title": "10  Chapter 8 — Schemas, Tables, Markdown, and DSLs",
+    "section": "10.5 Blueprint Kernels",
+    "text": "10.5 Blueprint Kernels\nBlueprint kernels are a specialized format for specifying how to generate other artifacts. A blueprint kernel defines:\n\nParameters — What inputs the blueprint accepts (types, defaults, constraints).\nTemplate — The shape of the output artifact, with placeholders for parameters.\nRules — Constraints on how parameters can be combined.\nExamples — Illustrative outputs for reference.\n\nBlueprint kernels are to artifact generation what functions are to programming: reusable, parameterizable, and composable. They are covered in depth in Chapter 16.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Chapter 8 — Schemas, Tables, Markdown, and DSLs</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/08-schemas-tables-markdown-dsls.html#workflow-specifications",
+    "href": "chapters/08-schemas-tables-markdown-dsls.html#workflow-specifications",
+    "title": "10  Chapter 8 — Schemas, Tables, Markdown, and DSLs",
+    "section": "10.6 Workflow Specifications",
+    "text": "10.6 Workflow Specifications\nWorkflow specifications describe sequences of operations, typically in YAML or a DSL. They include:\n\nSteps — What operations to perform and in what order.\nConditions — When to skip or branch.\nInputs and outputs — Data flow between steps.\nError handling — What to do when a step fails.\n\nTools like GitHub Actions, Airflow, and Temporal all use workflow specifications that can be generated by LLMs. These specifications must be validated against the specific workflow engine’s schema.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Chapter 8 — Schemas, Tables, Markdown, and DSLs</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/08-schemas-tables-markdown-dsls.html#dsls-domain-specific-languages",
+    "href": "chapters/08-schemas-tables-markdown-dsls.html#dsls-domain-specific-languages",
+    "title": "10  Chapter 8 — Schemas, Tables, Markdown, and DSLs",
+    "section": "10.7 DSLs (Domain-Specific Languages)",
+    "text": "10.7 DSLs (Domain-Specific Languages)\nDSLs are custom mini-languages designed for a specific domain. They offer the highest level of expressiveness for their domain at the cost of requiring the consumer to implement a parser.\nWhen to create a DSL: - The same kind of artifact is generated frequently - Existing formats (JSON, YAML) are too verbose for the domain - The domain has unique constraints that don’t fit general-purpose formats - The artifact will be edited by humans who benefit from a concise syntax\nWhen not to create a DSL: - A general-purpose format works well enough - There is no parser or tooling budget - The artifact is consumed by a diverse set of tools",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Chapter 8 — Schemas, Tables, Markdown, and DSLs</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/08-schemas-tables-markdown-dsls.html#choosing-the-right-format",
+    "href": "chapters/08-schemas-tables-markdown-dsls.html#choosing-the-right-format",
+    "title": "10  Chapter 8 — Schemas, Tables, Markdown, and DSLs",
+    "section": "10.8 Choosing the Right Format",
+    "text": "10.8 Choosing the Right Format\nThe decision tree for format selection is:\n\nWill machines consume this? If yes, prefer JSON or a strict schema format.\nWill humans edit this? If yes, prefer YAML or Markdown + frontmatter.\nIs the data tabular? If yes, use a table or CSV.\nIs this a recurring generation pattern? If yes, consider a blueprint kernel.\nDoes a DSL exist for this domain? If yes, use it.\n\nIn many cases, the right answer is a hybrid: structured metadata plus a flexible body. The key is to be deliberate about which parts need structure and which parts benefit from freedom.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Chapter 8 — Schemas, Tables, Markdown, and DSLs</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/08-schemas-tables-markdown-dsls.html#summary",
+    "href": "chapters/08-schemas-tables-markdown-dsls.html#summary",
+    "title": "10  Chapter 8 — Schemas, Tables, Markdown, and DSLs",
+    "section": "10.9 Summary",
+    "text": "10.9 Summary\nSchemas, tables, Markdown, and DSLs are tools on the structured output spectrum. Each has strengths and weaknesses. The discipline of format selection is about matching the format to the artifact’s purpose, consumers, and lifecycle. A well-chosen format makes validation trivial and consumption seamless. A poorly chosen format creates friction at every step.",
+    "crumbs": [
+      "Part II — Output Contracts and Structured Generation",
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Chapter 8 — Schemas, Tables, Markdown, and DSLs</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/09-validation-artifact-discipline.html",
+    "href": "chapters/09-validation-artifact-discipline.html",
+    "title": "11  Chapter 9 — Validation as Artifact Discipline",
+    "section": "",
+    "text": "11.1 Why Validation Matters\nValidation is the bridge between generation and confidence. Without validation, every artifact is a gamble: it might be correct, it might be wrong, and we have no way to know. With validation, we can separate good artifacts from bad ones, reject the bad, and repair the nearly good.\nValidation is not a single activity. It is a discipline that spans four dimensions:",
+    "crumbs": [
+      "Part III — Validation and Repair",
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Chapter 9 — Validation as Artifact Discipline</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/09-validation-artifact-discipline.html#why-validation-matters",
+    "href": "chapters/09-validation-artifact-discipline.html#why-validation-matters",
+    "title": "11  Chapter 9 — Validation as Artifact Discipline",
+    "section": "",
+    "text": "Structure — Does the artifact have the right shape?\nIntent — Does the artifact do what it is supposed to do?\nConstraints — Does the artifact obey the rules?\nDownstream use — Will the artifact work for its intended consumer?",
+    "crumbs": [
+      "Part III — Validation and Repair",
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Chapter 9 — Validation as Artifact Discipline</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/09-validation-artifact-discipline.html#structural-validation",
+    "href": "chapters/09-validation-artifact-discipline.html#structural-validation",
+    "title": "11  Chapter 9 — Validation as Artifact Discipline",
+    "section": "11.2 Structural Validation",
+    "text": "11.2 Structural Validation\nStructural validation checks that the artifact has the correct form. This is the most mechanical and most automatable layer. It includes:\n\nSyntax checking — Is the JSON valid? Is the YAML parseable? Does the code compile?\nSchema validation — Are all required fields present? Do values have the correct types?\nFormat checking — Are dates in the right format? Are strings within length limits?\nWell-formedness — Does the artifact follow the expected structure (e.g., required sections in a report)?\n\nStructural validation is cheap, fast, and reliable. It should be the first validation gate: if an artifact fails structural validation, there is no point in checking further.",
+    "crumbs": [
+      "Part III — Validation and Repair",
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Chapter 9 — Validation as Artifact Discipline</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/09-validation-artifact-discipline.html#intent-validation",
+    "href": "chapters/09-validation-artifact-discipline.html#intent-validation",
+    "title": "11  Chapter 9 — Validation as Artifact Discipline",
+    "section": "11.3 Intent Validation",
+    "text": "11.3 Intent Validation\nIntent validation checks that the artifact does what it is supposed to do. This is harder than structural validation because it requires understanding the artifact’s purpose.\nExamples of intent validation:\n\nCode artifacts: Does the function produce the correct output for test inputs?\nData artifacts: Do the values match known ground-truth sources?\nPlan artifacts: Does the plan achieve the stated goal?\nReport artifacts: Does the report answer the questions it was asked to address?\n\nIntent validation often requires domain-specific checks, test suites, or human review. It is more expensive than structural validation but more valuable.",
+    "crumbs": [
+      "Part III — Validation and Repair",
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Chapter 9 — Validation as Artifact Discipline</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/09-validation-artifact-discipline.html#constraint-validation",
+    "href": "chapters/09-validation-artifact-discipline.html#constraint-validation",
+    "title": "11  Chapter 9 — Validation as Artifact Discipline",
+    "section": "11.4 Constraint Validation",
+    "text": "11.4 Constraint Validation\nConstraint validation checks that the artifact obeys the rules defined in its contract (Chapter 3). This overlaps with structural validation but extends to domain-specific and context-specific rules:\n\nNaming conventions: Are identifiers in the required case?\nConsistency rules: Do cross-references resolve? Are there duplicate IDs?\nBoundary rules: Are numeric values within allowed ranges? Are string lengths within limits?\nPolicy rules: Does the artifact comply with organizational standards?\n\nConstraint validation is most effective when constraints are formalized in a machine-readable format, such as a JSON Schema with conditional constraints, or a set of linting rules.",
+    "crumbs": [
+      "Part III — Validation and Repair",
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Chapter 9 — Validation as Artifact Discipline</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/09-validation-artifact-discipline.html#downstream-validation",
+    "href": "chapters/09-validation-artifact-discipline.html#downstream-validation",
+    "title": "11  Chapter 9 — Validation as Artifact Discipline",
+    "section": "11.5 Downstream Validation",
+    "text": "11.5 Downstream Validation\nDownstream validation checks that the artifact works in its intended context. This is the most thorough and most expensive form of validation:\n\nIntegration testing: Does the artifact work with the systems that consume it?\nConsumption testing: Can downstream tools parse and process the artifact?\nEnd-to-end testing: Does the artifact produce the expected outcomes when used in practice?\n\nDownstream validation is often the final gate before an artifact is accepted. It catches issues that structural and intent validation miss — problems that only emerge in context.",
+    "crumbs": [
+      "Part III — Validation and Repair",
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Chapter 9 — Validation as Artifact Discipline</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/09-validation-artifact-discipline.html#building-a-validation-pipeline",
+    "href": "chapters/09-validation-artifact-discipline.html#building-a-validation-pipeline",
+    "title": "11  Chapter 9 — Validation as Artifact Discipline",
+    "section": "11.6 Building a Validation Pipeline",
+    "text": "11.6 Building a Validation Pipeline\nA robust validation pipeline combines all four dimensions in sequence:\nRaw Output\n    ↓\nStructural Validation → FAIL → Repair or Reject\n    ↓ (pass)\nConstraint Validation → FAIL → Repair or Reject\n    ↓ (pass)\nIntent Validation    → FAIL → Repair or Reject\n    ↓ (pass)\nDownstream Validation → FAIL → Repair or Reject\n    ↓ (pass)\nAccepted Artifact\nEach stage filters out artifacts that cannot succeed at the next stage. This saves resources — why run expensive integration tests on output that isn’t even valid JSON?",
+    "crumbs": [
+      "Part III — Validation and Repair",
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Chapter 9 — Validation as Artifact Discipline</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/09-validation-artifact-discipline.html#validation-feedback",
+    "href": "chapters/09-validation-artifact-discipline.html#validation-feedback",
+    "title": "11  Chapter 9 — Validation as Artifact Discipline",
+    "section": "11.7 Validation Feedback",
+    "text": "11.7 Validation Feedback\nThe output of validation should be actionable feedback. A simple “pass/fail” is not enough. The validator should report:\n\nWhat failed: Which specific check was violated?\nWhere it failed: Which field, line, or section?\nWhy it failed: What rule or expectation was not met?\nHow to fix it: What needs to change?\n\nThis feedback is the input to repair loops (Chapter 11). The quality of validation feedback directly determines the quality of repair.",
+    "crumbs": [
+      "Part III — Validation and Repair",
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Chapter 9 — Validation as Artifact Discipline</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/09-validation-artifact-discipline.html#summary",
+    "href": "chapters/09-validation-artifact-discipline.html#summary",
+    "title": "11  Chapter 9 — Validation as Artifact Discipline",
+    "section": "11.8 Summary",
+    "text": "11.8 Summary\nValidation is the discipline of ensuring that artifacts meet their contracts. It spans structural, intent, constraint, and downstream dimensions. A well-designed validation pipeline filters artifacts progressively, provides actionable feedback, and enables targeted repair. Without validation, generation is faith-based. With validation, it is evidence-based.",
+    "crumbs": [
+      "Part III — Validation and Repair",
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Chapter 9 — Validation as Artifact Discipline</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/10-schema-semantic-validation.html",
+    "href": "chapters/10-schema-semantic-validation.html",
+    "title": "12  Chapter 10 — Schema and Semantic Validation",
+    "section": "",
+    "text": "12.1 Valid Form vs Correct Meaning\nThe most important distinction in validation is between form and meaning. An artifact can have valid form but incorrect meaning — and the reverse is also possible, though rarer.\nSchema validation checks form: it ensures the artifact conforms to its structural specification. A JSON object with all required fields, correct types, and valid enum values passes schema validation regardless of whether the values are correct.\nSemantic validation checks meaning: it ensures the artifact’s content is correct, consistent, and appropriate for its purpose. A deployment configuration that passes schema validation but points to the wrong database server fails semantic validation.\nBoth are necessary. Neither alone is sufficient.",
+    "crumbs": [
+      "Part III — Validation and Repair",
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Chapter 10 — Schema and Semantic Validation</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/10-schema-semantic-validation.html#schema-validation-in-practice",
+    "href": "chapters/10-schema-semantic-validation.html#schema-validation-in-practice",
+    "title": "12  Chapter 10 — Schema and Semantic Validation",
+    "section": "12.2 Schema Validation in Practice",
+    "text": "12.2 Schema Validation in Practice\nSchema validation is the workhorse of artifact quality control. It is:\n\nFast: Schema validators process thousands of artifacts per second.\nDeterministic: Given the same artifact and schema, the result is always the same.\nComposable: Schemas can reference other schemas, inherit constraints, and be versioned.\nToolable: Validators exist for JSON Schema, XML Schema, Protobuf, OpenAPI, and more.\n\nThe key to effective schema validation is schema design. A well-designed schema:\n\nIs precise about types: Uses \"type\": \"integer\" not \"type\": \"number\" when only integers are valid.\nUses enum for closed sets: Specifies all allowed values for categorical fields.\nPattern-matches strings: Uses regular expressions to constrain string formats.\nSets bounds: Specifies minimum, maximum, minLength, maxLength for constrained values.\nDistinguishes required from optional: Only marks fields as required if they are truly mandatory.",
+    "crumbs": [
+      "Part III — Validation and Repair",
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Chapter 10 — Schema and Semantic Validation</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/10-schema-semantic-validation.html#semantic-validation-techniques",
+    "href": "chapters/10-schema-semantic-validation.html#semantic-validation-techniques",
+    "title": "12  Chapter 10 — Schema and Semantic Validation",
+    "section": "12.3 Semantic Validation Techniques",
+    "text": "12.3 Semantic Validation Techniques\nSemantic validation is harder to automate but not impossible. Common techniques include:\nCross-field consistency checking: Verifying that related fields have compatible values. For example, if startDate and endDate are both present, endDate must be after startDate.\nReference resolution: Checking that identifiers, URLs, and names referenced within the artifact actually resolve to valid targets. A plan that references a nonexistent component fails semantic validation.\nValue range checking: Verifying that values are within semantically meaningful ranges, not just syntactically valid ones. A port number between 1 and 65535 passes schema validation, but port 0 is semantically invalid.\nDomain rule checking: Applying domain-specific rules that cannot be expressed in the schema. For example, “a deployment can only have one active canary at a time” is a domain rule that requires semantic checking.\nPlausibility checking: Testing whether values are plausible given known constraints. A cloud cost estimate of $0.01/month for a production database cluster is syntactically valid but semantically implausible.",
+    "crumbs": [
+      "Part III — Validation and Repair",
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Chapter 10 — Schema and Semantic Validation</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/10-schema-semantic-validation.html#semantic-validation-with-test-suites",
+    "href": "chapters/10-schema-semantic-validation.html#semantic-validation-with-test-suites",
+    "title": "12  Chapter 10 — Schema and Semantic Validation",
+    "section": "12.4 Semantic Validation with Test Suites",
+    "text": "12.4 Semantic Validation with Test Suites\nThe most reliable form of semantic validation is execution. For code artifacts, this means running unit tests, integration tests, and property-based tests. For data artifacts, this means running data quality checks. For plan artifacts, this means simulation or walk-through.\nThe discipline of test-driven artifact generation is powerful: write the tests first, then generate the artifact, then run the tests. If the tests pass, the artifact is semantically valid for the tested behaviors.",
+    "crumbs": [
+      "Part III — Validation and Repair",
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Chapter 10 — Schema and Semantic Validation</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/10-schema-semantic-validation.html#combining-schema-and-semantic-validation",
+    "href": "chapters/10-schema-semantic-validation.html#combining-schema-and-semantic-validation",
+    "title": "12  Chapter 10 — Schema and Semantic Validation",
+    "section": "12.5 Combining Schema and Semantic Validation",
+    "text": "12.5 Combining Schema and Semantic Validation\nIn a production system, schema and semantic validation work together:\nRaw Output\n    ↓\nParse (attempt to load as structured data)\n    ↓ (fail) → Reject\n    ↓ (success)\nSchema Validation\n    ↓ (fail) → Report schema violations → Repair\n    ↓ (success)\nSemantic Validation\n    ↓ (fail) → Report semantic violations → Repair\n    ↓ (success)\nAccepted\nThe key insight is that schema validation should happen before semantic validation. There is no point in checking cross-field consistency if the fields don’t exist. Semantic validation is more expensive, so it should run on artifacts that have already passed the cheaper schema checks.",
+    "crumbs": [
+      "Part III — Validation and Repair",
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Chapter 10 — Schema and Semantic Validation</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/10-schema-semantic-validation.html#validation-as-a-service",
+    "href": "chapters/10-schema-semantic-validation.html#validation-as-a-service",
+    "title": "12  Chapter 10 — Schema and Semantic Validation",
+    "section": "12.6 Validation as a Service",
+    "text": "12.6 Validation as a Service\nIn mature systems, validation becomes a service that artifacts are submitted to. The service:\n\nAccepts the artifact and its schema identifier.\nRuns the validation pipeline.\nReturns a structured validation report.\nOptionally suggests repairs.\n\nThis decouples generation from validation and allows validation expertise to be centralized. Different generators can all submit to the same validation service, ensuring consistent quality standards.",
+    "crumbs": [
+      "Part III — Validation and Repair",
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Chapter 10 — Schema and Semantic Validation</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/10-schema-semantic-validation.html#summary",
+    "href": "chapters/10-schema-semantic-validation.html#summary",
+    "title": "12  Chapter 10 — Schema and Semantic Validation",
+    "section": "12.7 Summary",
+    "text": "12.7 Summary\nSchema validation checks form; semantic validation checks meaning. Both are essential, and they work best when schema validation runs first, filtering out structurally invalid artifacts before the more expensive semantic checks are applied. Together, they provide the confidence that an artifact is not only well-formed but also correct.",
+    "crumbs": [
+      "Part III — Validation and Repair",
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Chapter 10 — Schema and Semantic Validation</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/11-repair-loops-patch-repair.html",
+    "href": "chapters/11-repair-loops-patch-repair.html",
+    "title": "13  Chapter 11 — Repair Loops and Patch Repair",
+    "section": "",
+    "text": "13.1 The Necessity of Repair\nNo LLM generates perfect output on the first attempt every time. Even with careful prompting, structured output, and good schemas, artifacts will occasionally — or frequently — fail validation. The response to failure matters as much as the generation itself.\nRepair is the process of taking a failed artifact and producing a corrected version. Repair loops are the systems that automate this process, iterating between validation and regeneration until the artifact passes or a limit is reached.",
+    "crumbs": [
+      "Part III — Validation and Repair",
+      "<span class='chapter-number'>13</span>  <span class='chapter-title'>Chapter 11 — Repair Loops and Patch Repair</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/11-repair-loops-patch-repair.html#targeted-feedback",
+    "href": "chapters/11-repair-loops-patch-repair.html#targeted-feedback",
+    "title": "13  Chapter 11 — Repair Loops and Patch Repair",
+    "section": "13.2 Targeted Feedback",
+    "text": "13.2 Targeted Feedback\nThe most important principle of effective repair is targeted feedback. Telling the model “the artifact is wrong” is useless. Telling the model “field endpoint has value /api/v1/users but the schema requires a URL starting with https://” is actionable.\nTargeted feedback includes:\n\nLocation: Where in the artifact is the problem? (field name, line number, section)\nNature: What kind of problem is it? (missing field, wrong type, violated constraint)\nExpected: What should be there instead? (the correct schema, the allowed values)\nContext: What surrounding information helps disambiguate the fix?\n\nThe validator’s output (Chapter 9) should be structured to provide this feedback automatically. A good validation report doubles as a good repair prompt.",
+    "crumbs": [
+      "Part III — Validation and Repair",
+      "<span class='chapter-number'>13</span>  <span class='chapter-title'>Chapter 11 — Repair Loops and Patch Repair</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/11-repair-loops-patch-repair.html#regeneration",
+    "href": "chapters/11-repair-loops-patch-repair.html#regeneration",
+    "title": "13  Chapter 11 — Repair Loops and Patch Repair",
+    "section": "13.3 Regeneration",
+    "text": "13.3 Regeneration\nRegeneration is the simplest repair strategy: take the original prompt plus the validation feedback, and generate the artifact again. This works well when:\n\nThe error is a simple mistake (wrong value, missing field).\nThe model has sufficient context to correct itself.\nThe original generation was not fundamentally flawed.\n\nRegeneration can be done with the full prompt or with a focused repair prompt that only describes what needs to change.\nFull prompt regeneration:\nOriginal prompt + \"The previous attempt failed validation:\n- Error: Missing required field 'version'\n- Error: Field 'status' has value 'unknown', allowed values: [pending, active, completed, failed]\nPlease generate a corrected version.\"\nFocused repair prompt:\nThe following artifact failed validation:\n{artifact}\n\nErrors:\n- Missing required field 'version'\n- Field 'status' has value 'unknown', allowed values: [pending, active, completed, failed]\n\nPlease fix only the reported errors and return the complete corrected artifact.",
+    "crumbs": [
+      "Part III — Validation and Repair",
+      "<span class='chapter-number'>13</span>  <span class='chapter-title'>Chapter 11 — Repair Loops and Patch Repair</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/11-repair-loops-patch-repair.html#partial-acceptance",
+    "href": "chapters/11-repair-loops-patch-repair.html#partial-acceptance",
+    "title": "13  Chapter 11 — Repair Loops and Patch Repair",
+    "section": "13.4 Partial Acceptance",
+    "text": "13.4 Partial Acceptance\nPartial acceptance is a more sophisticated strategy. Instead of regenerating the entire artifact, the system accepts the parts that pass validation and only regenerates the failing parts. This is particularly useful for:\n\nLarge artifacts where most fields are correct.\nArtifacts with expensive validation that should not be re-run on unchanged parts.\nScenarios where certain fields are consistently problematic.\n\nPartial acceptance requires the artifact to have a modular structure — the artifact must be decomposable into independently validatable parts. JSON objects with independent fields, reports with independent sections, and plans with independent steps all support partial acceptance.",
+    "crumbs": [
+      "Part III — Validation and Repair",
+      "<span class='chapter-number'>13</span>  <span class='chapter-title'>Chapter 11 — Repair Loops and Patch Repair</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/11-repair-loops-patch-repair.html#selective-repair",
+    "href": "chapters/11-repair-loops-patch-repair.html#selective-repair",
+    "title": "13  Chapter 11 — Repair Loops and Patch Repair",
+    "section": "13.5 Selective Repair",
+    "text": "13.5 Selective Repair\nSelective repair goes a step further: instead of regenerating the failing parts, the system applies targeted edits. This is analogous to applying a patch — the artifact is modified in place rather than regenerated.\nSelective repair works well when:\n\nThe error is localized (e.g., a single wrong value in a JSON field).\nThe correction is straightforward (e.g., replace value A with value B).\nThe artifact is large and regeneration would be expensive.\n\nSelective repair can be performed by:\n\nRule-based transformation: If validation says “field X must be one of {a, b, c}” and the artifact has value d, replace d with the closest match.\nLLM-based in-place editing: Feed the artifact and the validation report to the model and ask for a minimal edit.\nHybrid: Rule-based for simple fixes, LLM-based for complex ones.",
+    "crumbs": [
+      "Part III — Validation and Repair",
+      "<span class='chapter-number'>13</span>  <span class='chapter-title'>Chapter 11 — Repair Loops and Patch Repair</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/11-repair-loops-patch-repair.html#repair-loop-design",
+    "href": "chapters/11-repair-loops-patch-repair.html#repair-loop-design",
+    "title": "13  Chapter 11 — Repair Loops and Patch Repair",
+    "section": "13.6 Repair Loop Design",
+    "text": "13.6 Repair Loop Design\nA well-designed repair loop has these parameters:\nMaximum iterations: How many times should the system attempt repair before giving up? Three attempts is a common default — if the artifact isn’t correct after three tries, it probably won’t be correct after ten.\nEscalation strategy: What happens when all iterations are exhausted? Options include: reject the artifact, flag it for human review, or accept it with warnings.\nFeedback accumulation: With each repair attempt, the feedback should be accumulated — errors that persist across attempts should be given more weight. This prevents the model from fixing one error while reintroducing a previously fixed one.\nCost monitoring: Each repair iteration consumes tokens and time. The repair cost should be tracked, and the system should have a budget for when to stop.\nLoop:\n  1. Generate artifact from current context\n  2. Validate artifact\n  3. If valid: accept and exit\n  4. If invalid and iterations &lt; max:\n     - Compile targeted feedback\n     - Update context with feedback\n     - Go to step 1\n  5. If invalid and iterations == max:\n     - Escalate (reject / flag / accept-with-warnings)\n     - Exit",
+    "crumbs": [
+      "Part III — Validation and Repair",
+      "<span class='chapter-number'>13</span>  <span class='chapter-title'>Chapter 11 — Repair Loops and Patch Repair</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/11-repair-loops-patch-repair.html#common-repair-failure-modes",
+    "href": "chapters/11-repair-loops-patch-repair.html#common-repair-failure-modes",
+    "title": "13  Chapter 11 — Repair Loops and Patch Repair",
+    "section": "13.7 Common Repair Failure Modes",
+    "text": "13.7 Common Repair Failure Modes\nOscillation: The model fixes error A but reintroduces error B (which was fixed in a previous iteration). This is the most common repair failure mode. Mitigation: accumulate feedback history and include it in the prompt.\nOver-correction: The model changes more than necessary, introducing new errors while fixing reported ones. Mitigation: use focused repair prompts that emphasize minimal changes.\nStubborn errors: The model cannot fix certain errors regardless of how many times it tries. This usually indicates a mismatch between the model’s capabilities and the artifact’s requirements. Mitigation: relax the constraint, provide an example, or use a different model.\nContext drift: With each repair iteration, the prompt grows with accumulated feedback, potentially changing the model’s understanding of the task. Mitigation: include the original prompt in each iteration to maintain context.",
+    "crumbs": [
+      "Part III — Validation and Repair",
+      "<span class='chapter-number'>13</span>  <span class='chapter-title'>Chapter 11 — Repair Loops and Patch Repair</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/11-repair-loops-patch-repair.html#summary",
+    "href": "chapters/11-repair-loops-patch-repair.html#summary",
+    "title": "13  Chapter 11 — Repair Loops and Patch Repair",
+    "section": "13.8 Summary",
+    "text": "13.8 Summary\nRepair loops are essential for practical LLM-based artifact generation. The key to effective repair is targeted feedback — telling the model exactly what is wrong and what should be done about it. Regeneration, partial acceptance, and selective repair are complementary strategies that can be combined based on the artifact type and error pattern. A well-designed repair loop balances iteration count, cost, and quality, escalating to human review when automated repair fails.",
+    "crumbs": [
+      "Part III — Validation and Repair",
+      "<span class='chapter-number'>13</span>  <span class='chapter-title'>Chapter 11 — Repair Loops and Patch Repair</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/12-code-patch-software-artifacts.html",
+    "href": "chapters/12-code-patch-software-artifacts.html",
+    "title": "14  Chapter 12 — Code, Patch, and Software Artifacts",
+    "section": "",
+    "text": "14.1 The Highest-Stakes Artifacts\nCode artifacts carry the highest stakes in LLM generation because they are executable. An error in a code artifact is not a reading comprehension problem — it is a runtime error, a security vulnerability, or a data corruption incident. The standards for code artifacts must be correspondingly higher.\nThis chapter covers the main types of software artifacts: code, diffs, tests, fixtures, configurations, scripts, and code review artifacts.",
+    "crumbs": [
+      "Part IV — Technical and Operational Artifacts",
+      "<span class='chapter-number'>14</span>  <span class='chapter-title'>Chapter 12 — Code, Patch, and Software Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/12-code-patch-software-artifacts.html#code",
+    "href": "chapters/12-code-patch-software-artifacts.html#code",
+    "title": "14  Chapter 12 — Code, Patch, and Software Artifacts",
+    "section": "14.2 Code",
+    "text": "14.2 Code\nGenerated code must satisfy a hierarchy of requirements:\n\nSyntactic validity — The code must parse. This is the equivalent of structural validation.\nSemantic validity — The code must be well-typed and well-formed according to the language’s rules.\nCorrectness — The code must produce the right output for its expected inputs.\nSafety — The code must not introduce security vulnerabilities, resource leaks, or data corruption.\nQuality — The code should be readable, maintainable, and idiomatic.\n\nThe validation approach for code artifacts follows this hierarchy. Syntax is checked by the compiler or interpreter. Types are checked by the type system. Correctness is tested. Safety is checked by static analysis tools. Quality is evaluated by style guides and code review.\nFor LLM-generated code, the most common failure modes are:\n\nHallucinated APIs: Calling functions or methods that don’t exist in the target library.\nType errors: Passing values of the wrong type, especially with dynamic typing.\nLogic errors: The code runs but produces wrong results in edge cases.\nSecurity issues: SQL injection, command injection, insecure defaults.\nMissing imports or dependencies: Referencing symbols that aren’t available.",
+    "crumbs": [
+      "Part IV — Technical and Operational Artifacts",
+      "<span class='chapter-number'>14</span>  <span class='chapter-title'>Chapter 12 — Code, Patch, and Software Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/12-code-patch-software-artifacts.html#diffs-and-patches",
+    "href": "chapters/12-code-patch-software-artifacts.html#diffs-and-patches",
+    "title": "14  Chapter 12 — Code, Patch, and Software Artifacts",
+    "section": "14.3 Diffs and Patches",
+    "text": "14.3 Diffs and Patches\nDiffs and patches are modifications to existing code. They are harder to generate than standalone code because they must:\n\nTarget the correct location in the existing codebase.\nMake minimal changes that preserve intent.\nApply cleanly without merge conflicts.\nNot introduce regressions in unrelated areas.\n\nThe validation of diffs and patches requires:\n\nContext awareness: Does the diff reference existing code correctly?\nApplicability testing: Does the diff apply cleanly to the target?\nRegression testing: Do existing tests still pass after applying the diff?\nSemantic correctness: Does the diff achieve the stated goal?\n\nPatch generation is an area where repair loops are particularly valuable. An initial diff may not apply cleanly, but with targeted feedback about the failure, a corrected diff can often be produced.",
+    "crumbs": [
+      "Part IV — Technical and Operational Artifacts",
+      "<span class='chapter-number'>14</span>  <span class='chapter-title'>Chapter 12 — Code, Patch, and Software Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/12-code-patch-software-artifacts.html#tests",
+    "href": "chapters/12-code-patch-software-artifacts.html#tests",
+    "title": "14  Chapter 12 — Code, Patch, and Software Artifacts",
+    "section": "14.4 Tests",
+    "text": "14.4 Tests\nTests are a special category of code artifact. They serve as both validation for other artifacts (tests validate code) and as artifacts in their own right (tests must themselves be valid).\nGenerating tests requires:\n\nUnderstanding the target code’s interface and behavior.\nIdentifying meaningful test cases, including edge cases.\nProducing test code that follows the test framework’s conventions.\nEnsuring tests are deterministic, isolated, and self-verifying.\n\nThe meta-validation for tests is: do they pass when run against the target code? A test that fails may indicate a bug in the target — or a bug in the test itself.",
+    "crumbs": [
+      "Part IV — Technical and Operational Artifacts",
+      "<span class='chapter-number'>14</span>  <span class='chapter-title'>Chapter 12 — Code, Patch, and Software Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/12-code-patch-software-artifacts.html#fixtures-and-configurations",
+    "href": "chapters/12-code-patch-software-artifacts.html#fixtures-and-configurations",
+    "title": "14  Chapter 12 — Code, Patch, and Software Artifacts",
+    "section": "14.5 Fixtures and Configurations",
+    "text": "14.5 Fixtures and Configurations\nFixtures and configurations provide the environment in which other artifacts operate. They include:\n\nTest fixtures: Input data, mock responses, database snapshots.\nConfiguration files: YAML, JSON, TOML, INI, and other formats.\nEnvironment specifications: Dockerfiles, compose files, Terraform configurations.\n\nThese artifacts must be internally consistent (references resolve, ports match, dependencies are compatible) and consistent with the artifacts they support. Validation often involves checking cross-artifact consistency — for example, ensuring that a test fixture matches the schema of the code it tests.",
+    "crumbs": [
+      "Part IV — Technical and Operational Artifacts",
+      "<span class='chapter-number'>14</span>  <span class='chapter-title'>Chapter 12 — Code, Patch, and Software Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/12-code-patch-software-artifacts.html#scripts-and-automation",
+    "href": "chapters/12-code-patch-software-artifacts.html#scripts-and-automation",
+    "title": "14  Chapter 12 — Code, Patch, and Software Artifacts",
+    "section": "14.6 Scripts and Automation",
+    "text": "14.6 Scripts and Automation\nScripts are executable sequences of commands for build, deployment, testing, or maintenance. They combine code and configuration in a single artifact.\nCommon script validation issues:\n\nPath assumptions: Scripts that assume specific working directories or file locations.\nIdempotency: Scripts that fail when run multiple times.\nError handling: Scripts that continue past errors.\nPortability: Scripts that rely on OS-specific commands or tools.",
+    "crumbs": [
+      "Part IV — Technical and Operational Artifacts",
+      "<span class='chapter-number'>14</span>  <span class='chapter-title'>Chapter 12 — Code, Patch, and Software Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/12-code-patch-software-artifacts.html#code-review-artifacts",
+    "href": "chapters/12-code-patch-software-artifacts.html#code-review-artifacts",
+    "title": "14  Chapter 12 — Code, Patch, and Software Artifacts",
+    "section": "14.7 Code Review Artifacts",
+    "text": "14.7 Code Review Artifacts\nCode review artifacts are meta-artifacts: they analyze and evaluate other code artifacts. Generated code reviews can identify:\n\nPotential bugs and security issues.\nStyle and convention violations.\nMissing test coverage.\nArchitectural concerns.\nPerformance implications.\n\nA generated code review artifact must itself be validated — is the review accurate? Does it identify real issues or false positives? The validation of review artifacts typically involves human oversight.",
+    "crumbs": [
+      "Part IV — Technical and Operational Artifacts",
+      "<span class='chapter-number'>14</span>  <span class='chapter-title'>Chapter 12 — Code, Patch, and Software Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/12-code-patch-software-artifacts.html#summary",
+    "href": "chapters/12-code-patch-software-artifacts.html#summary",
+    "title": "14  Chapter 12 — Code, Patch, and Software Artifacts",
+    "section": "14.8 Summary",
+    "text": "14.8 Summary\nCode, patch, and software artifacts demand the highest standards of validation because they are executable and their failures have real consequences. The validation hierarchy — syntax, types, correctness, safety, quality — provides a framework for building confidence in generated software artifacts. Each level of validation catches issues missed by the previous level, and repair loops can address failures at any level.",
+    "crumbs": [
+      "Part IV — Technical and Operational Artifacts",
+      "<span class='chapter-number'>14</span>  <span class='chapter-title'>Chapter 12 — Code, Patch, and Software Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/13-specs-plans-decision-artifacts.html",
+    "href": "chapters/13-specs-plans-decision-artifacts.html",
+    "title": "15  Chapter 13 — Specs, Plans, and Decision Artifacts",
+    "section": "",
+    "text": "15.1 Artifacts of Intent\nWhile code artifacts describe what is, specification and decision artifacts describe what should be. They capture intent, requirements, plans, and decisions. These artifacts are uniquely challenging because they must be complete, consistent, and actionable — but unlike code, they cannot be executed to verify correctness.",
+    "crumbs": [
+      "Part IV — Technical and Operational Artifacts",
+      "<span class='chapter-number'>15</span>  <span class='chapter-title'>Chapter 13 — Specs, Plans, and Decision Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/13-specs-plans-decision-artifacts.html#requirements-and-user-stories",
+    "href": "chapters/13-specs-plans-decision-artifacts.html#requirements-and-user-stories",
+    "title": "15  Chapter 13 — Specs, Plans, and Decision Artifacts",
+    "section": "15.2 Requirements and User Stories",
+    "text": "15.2 Requirements and User Stories\nRequirements artifacts define what a system must do. They come in several forms:\nFunctional requirements — Specific behaviors the system must exhibit. Each requirement should be atomic, testable, and traceable.\n\n“The system shall allow users to reset their password via email verification. The reset link shall expire after 15 minutes.”\n\nNon-functional requirements — Quality attributes the system must satisfy. These are harder to validate because they are often about properties of the system as a whole.\n\n“The system shall respond to 95% of API requests within 200ms under normal load.”\n\nUser stories — Requirements expressed from the user’s perspective. They follow the template: “As a [role], I want [goal] so that [reason].”\n\n“As a customer, I want to view my order history so that I can track my purchases.”\n\nCommon validation criteria for requirements artifacts:\n\nAtomicity: Each requirement addresses one thing.\nTestability: Each requirement can be objectively verified.\nNecessity: Each requirement is needed, not nice-to-have.\nFeasibility: Each requirement can be implemented.\nConsistency: No two requirements contradict each other.",
+    "crumbs": [
+      "Part IV — Technical and Operational Artifacts",
+      "<span class='chapter-number'>15</span>  <span class='chapter-title'>Chapter 13 — Specs, Plans, and Decision Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/13-specs-plans-decision-artifacts.html#roadmaps",
+    "href": "chapters/13-specs-plans-decision-artifacts.html#roadmaps",
+    "title": "15  Chapter 13 — Specs, Plans, and Decision Artifacts",
+    "section": "15.3 Roadmaps",
+    "text": "15.3 Roadmaps\nRoadmaps are temporal plans that sequence work over time. They typically include:\n\nMilestones: Significant checkpoints or deliverables.\nPhases: Groupings of work (e.g., Phase 1: Foundation, Phase 2: Core Features).\nDependencies: Relationships between items (X must be done before Y).\nTimeframes: Estimates or target dates.\n\nRoadmap validation focuses on:\n\nLogical ordering: Does phase ordering make sense? Can milestone B start before milestone A’s deliverables are available?\nDependency resolution: Are all dependencies accounted for? Are there circular dependencies?\nResource realism: Are the timeframes plausible given the scope of work?",
+    "crumbs": [
+      "Part IV — Technical and Operational Artifacts",
+      "<span class='chapter-number'>15</span>  <span class='chapter-title'>Chapter 13 — Specs, Plans, and Decision Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/13-specs-plans-decision-artifacts.html#architectural-decision-records-adrs",
+    "href": "chapters/13-specs-plans-decision-artifacts.html#architectural-decision-records-adrs",
+    "title": "15  Chapter 13 — Specs, Plans, and Decision Artifacts",
+    "section": "15.4 Architectural Decision Records (ADRs)",
+    "text": "15.4 Architectural Decision Records (ADRs)\nADRs capture important architectural decisions with their context and rationale. A typical ADR includes:\n\nTitle: A descriptive name for the decision.\nStatus: Proposed, accepted, deprecated, superseded.\nContext: The situation that prompted the decision.\nDecision: The chosen approach.\nConsequences: The trade-offs and implications.\nAlternatives: Other approaches considered and why they were rejected.\n\nADR validation checks:\n\nContext completeness: Is the situation sufficiently described?\nRationale clarity: Is the reasoning behind the decision clear?\nAlternative coverage: Were reasonable alternatives considered?\nConsequence honesty: Are both positive and negative consequences described?\nConsistency: Does this ADR align with or contradict previous ADRs?",
+    "crumbs": [
+      "Part IV — Technical and Operational Artifacts",
+      "<span class='chapter-number'>15</span>  <span class='chapter-title'>Chapter 13 — Specs, Plans, and Decision Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/13-specs-plans-decision-artifacts.html#trade-off-analysis",
+    "href": "chapters/13-specs-plans-decision-artifacts.html#trade-off-analysis",
+    "title": "15  Chapter 13 — Specs, Plans, and Decision Artifacts",
+    "section": "15.5 Trade-off Analysis",
+    "text": "15.5 Trade-off Analysis\nTrade-off analysis artifacts compare options across multiple dimensions. They typically include:\n\nOptions: The alternatives being compared.\nCriteria: The dimensions of comparison (cost, complexity, performance, etc.).\nAssessment: How each option rates on each criterion.\nWeighting: The relative importance of each criterion.\nRecommendation: The preferred option with rationale.\n\nValidation of trade-off analyses includes:\n\nCriterion completeness: Are all relevant criteria included?\nAssessment accuracy: Are the ratings factually correct?\nWeighting justification: Are the weights explained, not arbitrary?\nRecommendation logic: Does the recommendation follow from the analysis?",
+    "crumbs": [
+      "Part IV — Technical and Operational Artifacts",
+      "<span class='chapter-number'>15</span>  <span class='chapter-title'>Chapter 13 — Specs, Plans, and Decision Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/13-specs-plans-decision-artifacts.html#architecture-specifications",
+    "href": "chapters/13-specs-plans-decision-artifacts.html#architecture-specifications",
+    "title": "15  Chapter 13 — Specs, Plans, and Decision Artifacts",
+    "section": "15.6 Architecture Specifications",
+    "text": "15.6 Architecture Specifications\nArchitecture specifications describe the structure of a system: its components, their responsibilities, and their interactions. They may include:\n\nComponent diagrams: What the major parts are and how they relate.\nData flow descriptions: How information moves through the system.\nInterface specifications: How components communicate.\nDeployment architecture: Where components run and how they are connected.\n\nArchitecture specification validation is difficult because it requires evaluating completeness and consistency across a complex, multi-faceted artifact. Key checks include:\n\nComponent coverage: Are all required capabilities allocated to a component?\nInterface consistency: Do paired interfaces agree on data types and protocols?\nData flow completeness: Is every data source matched with a consumer?\nDeployment feasibility: Can the architecture be deployed within constraints?",
+    "crumbs": [
+      "Part IV — Technical and Operational Artifacts",
+      "<span class='chapter-number'>15</span>  <span class='chapter-title'>Chapter 13 — Specs, Plans, and Decision Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/13-specs-plans-decision-artifacts.html#summary",
+    "href": "chapters/13-specs-plans-decision-artifacts.html#summary",
+    "title": "15  Chapter 13 — Specs, Plans, and Decision Artifacts",
+    "section": "15.7 Summary",
+    "text": "15.7 Summary\nSpecs, plans, and decision artifacts capture intent. They are harder to validate than code artifacts because they cannot be executed. Validation focuses on completeness, consistency, clarity, and feasibility. These artifacts are also the most likely to benefit from human review alongside automated checks, as many quality criteria depend on domain knowledge and organizational context.",
+    "crumbs": [
+      "Part IV — Technical and Operational Artifacts",
+      "<span class='chapter-number'>15</span>  <span class='chapter-title'>Chapter 13 — Specs, Plans, and Decision Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/14-operational-playbooks-evaluation-reports.html",
+    "href": "chapters/14-operational-playbooks-evaluation-reports.html",
+    "title": "16  Chapter 14 — Operational Playbooks and Evaluation Reports",
+    "section": "",
+    "text": "16.1 Artifacts for Action\nOperational artifacts are designed to guide action. They are consumed by people who need to do things — deploy systems, troubleshoot issues, respond to incidents, or evaluate outcomes. These artifacts must be clear, accurate, and actionable.",
+    "crumbs": [
+      "Part IV — Technical and Operational Artifacts",
+      "<span class='chapter-number'>16</span>  <span class='chapter-title'>Chapter 14 — Operational Playbooks and Evaluation Reports</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/14-operational-playbooks-evaluation-reports.html#runbooks",
+    "href": "chapters/14-operational-playbooks-evaluation-reports.html#runbooks",
+    "title": "16  Chapter 14 — Operational Playbooks and Evaluation Reports",
+    "section": "16.2 Runbooks",
+    "text": "16.2 Runbooks\nRunbooks are step-by-step instructions for performing routine operational tasks. A deployment runbook, for example, might include:\n\nPre-deployment checks\nBuild and package steps\nDatabase migration instructions\nDeployment commands\nPost-deployment verification steps\nRollback procedures\n\nValidation of a runbook focuses on:\n\nStep completeness: Are all necessary steps included? Are any steps missing?\nOrder correctness: Would following the steps in sequence produce the desired outcome?\nPrecision: Are commands, paths, and parameters specified exactly?\nError handling: Does the runbook describe what to do when steps fail?\nAudience fit: Is the runbook written at the right level for its expected readers?\n\nThe most effective way to validate a runbook is a dry run — following the steps in a safe environment to see if they produce the expected result.",
+    "crumbs": [
+      "Part IV — Technical and Operational Artifacts",
+      "<span class='chapter-number'>16</span>  <span class='chapter-title'>Chapter 14 — Operational Playbooks and Evaluation Reports</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/14-operational-playbooks-evaluation-reports.html#checklists",
+    "href": "chapters/14-operational-playbooks-evaluation-reports.html#checklists",
+    "title": "16  Chapter 14 — Operational Playbooks and Evaluation Reports",
+    "section": "16.3 Checklists",
+    "text": "16.3 Checklists\nChecklists are simpler than runbooks: they list items to verify before, during, or after an operation. A pre-deployment checklist might include:\n\nAll tests pass\nDatabase migrations are backward-compatible\nFeature flags are configured correctly\nMonitoring alerts are set up\nRollback plan is documented\n\nValidation of a checklist is straightforward: is each item clear, necessary, and verifiable?",
+    "crumbs": [
+      "Part IV — Technical and Operational Artifacts",
+      "<span class='chapter-number'>16</span>  <span class='chapter-title'>Chapter 14 — Operational Playbooks and Evaluation Reports</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/14-operational-playbooks-evaluation-reports.html#troubleshooting-guides",
+    "href": "chapters/14-operational-playbooks-evaluation-reports.html#troubleshooting-guides",
+    "title": "16  Chapter 14 — Operational Playbooks and Evaluation Reports",
+    "section": "16.4 Troubleshooting Guides",
+    "text": "16.4 Troubleshooting Guides\nTroubleshooting guides help operators diagnose and resolve problems. They typically follow a decision-tree structure:\n\nProblem: Database connection timeout - Is the database server reachable? - Yes → Check connection pool exhaustion - No → Check network connectivity and DNS - Is the connection pool exhausted? - Yes → Increase pool size or investigate connection leaks - No → Check authentication and credentials\n\nValidation of troubleshooting guides checks:\n\nSymptom coverage: Are common symptoms included?\nDiagnostic accuracy: Do the diagnostic steps correctly identify root causes?\nResolution correctness: Do the suggested fixes actually work?\nDecision tree completeness: Are all branches covered?",
+    "crumbs": [
+      "Part IV — Technical and Operational Artifacts",
+      "<span class='chapter-number'>16</span>  <span class='chapter-title'>Chapter 14 — Operational Playbooks and Evaluation Reports</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/14-operational-playbooks-evaluation-reports.html#incident-reports",
+    "href": "chapters/14-operational-playbooks-evaluation-reports.html#incident-reports",
+    "title": "16  Chapter 14 — Operational Playbooks and Evaluation Reports",
+    "section": "16.5 Incident Reports",
+    "text": "16.5 Incident Reports\nIncident reports document what happened during an incident, what was done, and what should be done to prevent recurrence. A good incident report includes:\n\nSummary: What happened and what was the impact.\nTimeline: When events occurred and when actions were taken.\nRoot cause: The underlying cause of the incident.\nResolution: How the incident was resolved.\nAction items: What will be done to prevent recurrence.\n\nValidation of incident reports focuses on factual accuracy, timeline completeness, and action item feasibility.",
+    "crumbs": [
+      "Part IV — Technical and Operational Artifacts",
+      "<span class='chapter-number'>16</span>  <span class='chapter-title'>Chapter 14 — Operational Playbooks and Evaluation Reports</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/14-operational-playbooks-evaluation-reports.html#evaluation-reports",
+    "href": "chapters/14-operational-playbooks-evaluation-reports.html#evaluation-reports",
+    "title": "16  Chapter 14 — Operational Playbooks and Evaluation Reports",
+    "section": "16.6 Evaluation Reports",
+    "text": "16.6 Evaluation Reports\nEvaluation reports assess the performance or quality of a system, process, or artifact. They are a meta-artifact — an artifact about other artifacts. Common types include:\n\nModel evaluation reports: How well does an LLM perform on a specific task?\nSystem performance reports: How does a system behave under load?\nQuality audit reports: How well do artifacts conform to standards?\n\nAn evaluation report typically includes:\n\nMethodology: How the evaluation was conducted.\nMetrics: What was measured and how.\nResults: The data collected.\nAnalysis: What the results mean.\nRecommendations: What should be done based on the findings.\n\nValidation of evaluation reports is itself an evaluation. Key questions:\n\nMethodology soundness: Is the evaluation approach valid?\nData integrity: Are the results accurate and complete?\nAnalysis correctness: Do the conclusions follow from the data?\nActionability: Are the recommendations specific and feasible?",
+    "crumbs": [
+      "Part IV — Technical and Operational Artifacts",
+      "<span class='chapter-number'>16</span>  <span class='chapter-title'>Chapter 14 — Operational Playbooks and Evaluation Reports</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/14-operational-playbooks-evaluation-reports.html#critique-reports",
+    "href": "chapters/14-operational-playbooks-evaluation-reports.html#critique-reports",
+    "title": "16  Chapter 14 — Operational Playbooks and Evaluation Reports",
+    "section": "16.7 Critique Reports",
+    "text": "16.7 Critique Reports\nCritique reports provide structured feedback on artifacts. Unlike evaluation reports (which are data-driven), critique reports are judgment-driven. A code review critique, for example, evaluates code quality, style, and correctness.\nCritique reports must be validated for:\n\nAccuracy: Are the critiques factually correct?\nConstructiveness: Does the critique help the author improve?\nBalance: Does the critique recognize strengths as well as weaknesses?\nSpecificity: Are claims supported with specific examples?",
+    "crumbs": [
+      "Part IV — Technical and Operational Artifacts",
+      "<span class='chapter-number'>16</span>  <span class='chapter-title'>Chapter 14 — Operational Playbooks and Evaluation Reports</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/14-operational-playbooks-evaluation-reports.html#gap-analyses",
+    "href": "chapters/14-operational-playbooks-evaluation-reports.html#gap-analyses",
+    "title": "16  Chapter 14 — Operational Playbooks and Evaluation Reports",
+    "section": "16.8 Gap Analyses",
+    "text": "16.8 Gap Analyses\nGap analyses compare a current state to a desired state and identify what is missing. They typically include:\n\nCurrent state: What exists today.\nTarget state: What should exist.\nGaps: What is missing or inadequate.\nRecommendations: How to close the gaps.\n\nValidation of gap analyses checks whether the gaps are real, the target state is well-defined, and the recommendations are actionable.",
+    "crumbs": [
+      "Part IV — Technical and Operational Artifacts",
+      "<span class='chapter-number'>16</span>  <span class='chapter-title'>Chapter 14 — Operational Playbooks and Evaluation Reports</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/14-operational-playbooks-evaluation-reports.html#summary",
+    "href": "chapters/14-operational-playbooks-evaluation-reports.html#summary",
+    "title": "16  Chapter 14 — Operational Playbooks and Evaluation Reports",
+    "section": "16.9 Summary",
+    "text": "16.9 Summary\nOperational and evaluation artifacts guide action. Their quality is measured by how well they help their consumers do the right thing. Validation of these artifacts combines structural checks (are all required sections present?), accuracy checks (is the information correct?), and actionability checks (can the consumer act on this?). The most reliable validation method for operational artifacts is a dry run — following the artifact’s instructions and observing the outcome.",
+    "crumbs": [
+      "Part IV — Technical and Operational Artifacts",
+      "<span class='chapter-number'>16</span>  <span class='chapter-title'>Chapter 14 — Operational Playbooks and Evaluation Reports</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/15-knowledge-cards-dataset-items.html",
+    "href": "chapters/15-knowledge-cards-dataset-items.html",
+    "title": "17  Chapter 15 — Knowledge Cards and Dataset Items",
+    "section": "",
+    "text": "17.1 Artifacts for Learning and Training\nKnowledge artifacts capture and organize information for downstream use in learning, training, and evaluation. They are distinct from operational artifacts in that their primary purpose is not to guide immediate action but to build understanding and enable future work.",
+    "crumbs": [
+      "Part V — Knowledge and Architecture Artifacts",
+      "<span class='chapter-number'>17</span>  <span class='chapter-title'>Chapter 15 — Knowledge Cards and Dataset Items</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/15-knowledge-cards-dataset-items.html#structured-notes",
+    "href": "chapters/15-knowledge-cards-dataset-items.html#structured-notes",
+    "title": "17  Chapter 15 — Knowledge Cards and Dataset Items",
+    "section": "17.2 Structured Notes",
+    "text": "17.2 Structured Notes\nStructured notes are concise, organized captures of information. Unlike free-form note-taking, structured notes follow a consistent format that makes them searchable, comparable, and reusable.\nA structured note typically includes:\n\nTitle: The subject of the note.\nSource: Where the information came from.\nDate: When the note was captured.\nTags or categories: For organization and retrieval.\nKey points: The core information, often bulleted.\nConnections: Links to related notes or concepts.\nQuestions: Open questions for further investigation.\n\nStructured notes are a foundational artifact type because they feed into higher-level knowledge artifacts — concept cards, dataset items, and knowledge bases.",
+    "crumbs": [
+      "Part V — Knowledge and Architecture Artifacts",
+      "<span class='chapter-number'>17</span>  <span class='chapter-title'>Chapter 15 — Knowledge Cards and Dataset Items</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/15-knowledge-cards-dataset-items.html#concept-cards",
+    "href": "chapters/15-knowledge-cards-dataset-items.html#concept-cards",
+    "title": "17  Chapter 15 — Knowledge Cards and Dataset Items",
+    "section": "17.3 Concept Cards",
+    "text": "17.3 Concept Cards\nA concept card is a structured description of a single concept. It is more formalized and complete than a structured note. A concept card typically includes:\n\nName: The concept’s label.\nDefinition: A precise, standalone definition.\nFormalization: The concept expressed in a formal representation (mathematical notation, logical predicate, schema).\nExamples: Concrete instances that illustrate the concept.\nNon-examples: Instances that might be confused with the concept but are not examples.\nBoundaries: What distinguishes this concept from related concepts.\nPrerequisites: What must be understood before this concept.\nRelated concepts: Other concepts this one connects to.\n\nConcept cards are useful for: - Building knowledge bases for educational systems. - Creating training datasets for classification or understanding tasks. - Establishing shared vocabulary within a team or discipline. - Documenting domain knowledge for downstream artifact generation.",
+    "crumbs": [
+      "Part V — Knowledge and Architecture Artifacts",
+      "<span class='chapter-number'>17</span>  <span class='chapter-title'>Chapter 15 — Knowledge Cards and Dataset Items</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/15-knowledge-cards-dataset-items.html#labeled-examples",
+    "href": "chapters/15-knowledge-cards-dataset-items.html#labeled-examples",
+    "title": "17  Chapter 15 — Knowledge Cards and Dataset Items",
+    "section": "17.4 Labeled Examples",
+    "text": "17.4 Labeled Examples\nLabeled examples associate an input with a desired output. They are the primary building blocks of supervised datasets. Each labeled example includes:\n\nInput: The prompt, query, or input data.\nOutput: The expected or correct response.\nLabel: The category, score, or judgment (for classification or evaluation tasks).\nRationale: (Optional) Why this label applies.\nContext: (Optional) Additional information needed to understand the example.\n\nValidation of labeled examples: - Label correctness: Is the label correct and unambiguous? - Input clarity: Is the input complete and well-formed? - Output quality: Is the output a good example of what should be produced? - Consistency: Is the labeling consistent across examples?",
+    "crumbs": [
+      "Part V — Knowledge and Architecture Artifacts",
+      "<span class='chapter-number'>17</span>  <span class='chapter-title'>Chapter 15 — Knowledge Cards and Dataset Items</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/15-knowledge-cards-dataset-items.html#evaluation-cases",
+    "href": "chapters/15-knowledge-cards-dataset-items.html#evaluation-cases",
+    "title": "17  Chapter 15 — Knowledge Cards and Dataset Items",
+    "section": "17.5 Evaluation Cases",
+    "text": "17.5 Evaluation Cases\nEvaluation cases are structured inputs with known expected outputs, designed to test the performance of a system. They extend labeled examples with:\n\nDifficulty level: Easy, medium, hard — to assess performance at different challenge levels.\nEdge case markers: Flags indicating which edge cases this example targets.\nPass criteria: How to determine if the system’s output is correct (exact match, semantic equivalence, partial credit).\nAdversarial markers: Whether the example is designed to probe known weaknesses.\n\nEvaluation cases are the foundation of evaluation reports (Chapter 14). A well-constructed evaluation case makes evaluation objective and reproducible.",
+    "crumbs": [
+      "Part V — Knowledge and Architecture Artifacts",
+      "<span class='chapter-number'>17</span>  <span class='chapter-title'>Chapter 15 — Knowledge Cards and Dataset Items</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/15-knowledge-cards-dataset-items.html#knowledge-bases",
+    "href": "chapters/15-knowledge-cards-dataset-items.html#knowledge-bases",
+    "title": "17  Chapter 15 — Knowledge Cards and Dataset Items",
+    "section": "17.6 Knowledge Bases",
+    "text": "17.6 Knowledge Bases\nA knowledge base is a collection of structured knowledge artifacts — concept cards, labeled examples, structured notes — organized for retrieval. The key design decisions for a knowledge base are:\n\nSchema: What fields does each item have?\nIndexing: How are items retrieved? (keyword, vector, hybrid)\nGranularity: How large is each item? (fine-grained for precision, coarse for context)\nVersioning: How are changes tracked?\nQuality control: How are items validated before inclusion?\n\nFor LLM-powered systems, knowledge bases are increasingly important as retrieval-augmented generation (RAG) sources.",
+    "crumbs": [
+      "Part V — Knowledge and Architecture Artifacts",
+      "<span class='chapter-number'>17</span>  <span class='chapter-title'>Chapter 15 — Knowledge Cards and Dataset Items</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/15-knowledge-cards-dataset-items.html#dataset-curation",
+    "href": "chapters/15-knowledge-cards-dataset-items.html#dataset-curation",
+    "title": "17  Chapter 15 — Knowledge Cards and Dataset Items",
+    "section": "17.7 Dataset Curation",
+    "text": "17.7 Dataset Curation\nDataset curation is the process of assembling, cleaning, and validating a collection of knowledge artifacts. Key activities include:\n\nDeduplication: Removing redundant entries.\nQuality filtering: Removing low-quality entries based on validation criteria.\nBalance checking: Ensuring the dataset covers all relevant categories and edge cases.\nSplit creation: Partitioning into training, validation, and test sets.\nDocumentation: Describing the dataset’s contents, limitations, and intended uses.\n\nDataset curation is itself an artifact generation task — the curation report is an artifact that describes the dataset.",
+    "crumbs": [
+      "Part V — Knowledge and Architecture Artifacts",
+      "<span class='chapter-number'>17</span>  <span class='chapter-title'>Chapter 15 — Knowledge Cards and Dataset Items</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/15-knowledge-cards-dataset-items.html#summary",
+    "href": "chapters/15-knowledge-cards-dataset-items.html#summary",
+    "title": "17  Chapter 15 — Knowledge Cards and Dataset Items",
+    "section": "17.8 Summary",
+    "text": "17.8 Summary\nKnowledge cards and dataset items capture and organize information for learning, training, and evaluation. They are foundational artifacts that support higher-level activities — system training, performance evaluation, and knowledge management. The validation of knowledge artifacts focuses on accuracy, consistency, and completeness, recognizing that errors in these artifacts propagate to everything built on top of them.",
+    "crumbs": [
+      "Part V — Knowledge and Architecture Artifacts",
+      "<span class='chapter-number'>17</span>  <span class='chapter-title'>Chapter 15 — Knowledge Cards and Dataset Items</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/16-blueprint-pattern-template-artifacts.html",
+    "href": "chapters/16-blueprint-pattern-template-artifacts.html",
+    "title": "18  Chapter 16 — Blueprint, Pattern, and Template Artifacts",
+    "section": "",
+    "text": "18.1 Reusable Structures\nSome artifacts are not meant to be consumed directly — they are meant to be instantiated. Blueprints, patterns, and templates describe how to create other artifacts. They encode structure, rules, and guidance that can be applied across many specific cases.",
+    "crumbs": [
+      "Part V — Knowledge and Architecture Artifacts",
+      "<span class='chapter-number'>18</span>  <span class='chapter-title'>Chapter 16 — Blueprint, Pattern, and Template Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/16-blueprint-pattern-template-artifacts.html#blueprint-kernels",
+    "href": "chapters/16-blueprint-pattern-template-artifacts.html#blueprint-kernels",
+    "title": "18  Chapter 16 — Blueprint, Pattern, and Template Artifacts",
+    "section": "18.2 Blueprint Kernels",
+    "text": "18.2 Blueprint Kernels\nA blueprint kernel is the specification for how to generate a class of artifacts. Think of it as a function in a programming language: it takes parameters, follows rules, and produces an output.\nA blueprint kernel has these components:\n\nIdentifier: A unique name for the blueprint.\nDescription: What kind of artifact this blueprint produces.\nParameters: The inputs the blueprint accepts, each with:\n\nName, type, description, default value, constraints.\n\nTemplate: The shape of the output artifact, with parameter placeholders.\nRules: Constraints and relationships between parameters.\nExamples: 2-3 illustrative outputs showing different parameter combinations.\nValidation criteria: How to check whether an instantiation is correct.\n\nFor example, a blueprint kernel for generating API endpoint documentation might have:\nParameters:\n  - endpoint: string (required) — The URL path\n  - method: enum [GET, POST, PUT, DELETE] (required)\n  - auth: boolean (default: true)\n  - params: array of {name, type, required} (default: [])\nTemplate:\n  ## {method} {endpoint}\n  {description}\n  \n  ### Authentication\n  {auth_required}\n  \n  ### Parameters\n  {params_table}\n  \n  ### Response\n  {response_schema}\nRules:\n  - If method is GET, params must all be query params\n  - POST and PUT require a request body schema\nBlueprint kernels are the foundation of systematic artifact generation. They embody the discipline of defining how to generate before generating.",
+    "crumbs": [
+      "Part V — Knowledge and Architecture Artifacts",
+      "<span class='chapter-number'>18</span>  <span class='chapter-title'>Chapter 16 — Blueprint, Pattern, and Template Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/16-blueprint-pattern-template-artifacts.html#views",
+    "href": "chapters/16-blueprint-pattern-template-artifacts.html#views",
+    "title": "18  Chapter 16 — Blueprint, Pattern, and Template Artifacts",
+    "section": "18.3 Views",
+    "text": "18.3 Views\nA view is a particular instantiation of a blueprint kernel — the actual artifact produced by filling in the template with parameter values. Views are what consumers interact with.\nThe relationship between blueprint kernels and views is analogous to the relationship between classes and objects in object-oriented programming. The kernel defines the type; the view is an instance.\nViews inherit their validation criteria from their blueprint kernel. A view is valid if it satisfies the kernel’s template and rules.",
+    "crumbs": [
+      "Part V — Knowledge and Architecture Artifacts",
+      "<span class='chapter-number'>18</span>  <span class='chapter-title'>Chapter 16 — Blueprint, Pattern, and Template Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/16-blueprint-pattern-template-artifacts.html#component-maps",
+    "href": "chapters/16-blueprint-pattern-template-artifacts.html#component-maps",
+    "title": "18  Chapter 16 — Blueprint, Pattern, and Template Artifacts",
+    "section": "18.4 Component Maps",
+    "text": "18.4 Component Maps\nComponent maps describe how artifact types relate to each other within a system. They show:\n\nArtifact types: What kinds of artifacts exist.\nDependencies: Which artifact types depend on which.\nGeneration pipelines: How artifacts flow from one step to the next.\nProducers and consumers: Which components generate and which consume each artifact type.\n\nA component map for a deployment system might look like:\nRequirements → Architecture → Implementation → Tests → Deployment Config\n                                                      ↓\n                                                 Runbook\nComponent maps are themselves artifacts — they describe the artifact ecosystem. They must be maintained as the ecosystem evolves.",
+    "crumbs": [
+      "Part V — Knowledge and Architecture Artifacts",
+      "<span class='chapter-number'>18</span>  <span class='chapter-title'>Chapter 16 — Blueprint, Pattern, and Template Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/16-blueprint-pattern-template-artifacts.html#pattern-templates",
+    "href": "chapters/16-blueprint-pattern-template-artifacts.html#pattern-templates",
+    "title": "18  Chapter 16 — Blueprint, Pattern, and Template Artifacts",
+    "section": "18.5 Pattern Templates",
+    "text": "18.5 Pattern Templates\nPattern templates encode reusable solutions to common problems. Unlike blueprint kernels (which prescribe a specific output structure), pattern templates describe a general approach that can be adapted.\nA pattern template includes:\n\nProblem: What situation does this pattern address?\nContext: When is this pattern applicable?\nSolution: The recommended approach.\nConsequences: What trade-offs come with this pattern?\nExamples: Concrete illustrations of the pattern in use.\nRelated patterns: Other patterns that are similar or complementary.\n\nPattern templates are particularly useful for architectural artifacts, where the same design problems recur across projects.",
+    "crumbs": [
+      "Part V — Knowledge and Architecture Artifacts",
+      "<span class='chapter-number'>18</span>  <span class='chapter-title'>Chapter 16 — Blueprint, Pattern, and Template Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/16-blueprint-pattern-template-artifacts.html#reusable-structures-library",
+    "href": "chapters/16-blueprint-pattern-template-artifacts.html#reusable-structures-library",
+    "title": "18  Chapter 16 — Blueprint, Pattern, and Template Artifacts",
+    "section": "18.6 Reusable Structures Library",
+    "text": "18.6 Reusable Structures Library\nOver time, a collection of blueprint kernels, pattern templates, and component maps forms a reusable structures library. This library becomes an organizational asset:\n\nConsistency: All artifacts follow the same patterns.\nEfficiency: New artifacts are instantiated from existing blueprints, not created from scratch.\nQuality: Blueprints encode validated approaches.\nTraining: New team members learn the organizational patterns from the library.\n\nMaintaining a reusable structures library is itself an ongoing task: blueprints need to be updated as practices evolve, and obsolete patterns need to be retired.",
+    "crumbs": [
+      "Part V — Knowledge and Architecture Artifacts",
+      "<span class='chapter-number'>18</span>  <span class='chapter-title'>Chapter 16 — Blueprint, Pattern, and Template Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/16-blueprint-pattern-template-artifacts.html#summary",
+    "href": "chapters/16-blueprint-pattern-template-artifacts.html#summary",
+    "title": "18  Chapter 16 — Blueprint, Pattern, and Template Artifacts",
+    "section": "18.7 Summary",
+    "text": "18.7 Summary\nBlueprint kernels, pattern templates, and component maps are meta-artifacts — they describe how to create other artifacts. They encode organizational knowledge about what good artifacts look like and how to produce them. Investing in reusable structures pays compounding returns: each blueprint written makes future artifact generation faster, more consistent, and more reliable.",
+    "crumbs": [
+      "Part V — Knowledge and Architecture Artifacts",
+      "<span class='chapter-number'>18</span>  <span class='chapter-title'>Chapter 16 — Blueprint, Pattern, and Template Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/17-evidence-linked-artifacts.html",
+    "href": "chapters/17-evidence-linked-artifacts.html",
+    "title": "19  Chapter 17 — Evidence-Linked Artifacts",
+    "section": "",
+    "text": "19.1 Artifacts with Provenance\nNot all information in an artifact is equally certain. Some facts are well-established, some are assumptions, and some are guesses. Evidence-linked artifacts make these distinctions explicit by attaching provenance information to each claim.",
+    "crumbs": [
+      "Part V — Knowledge and Architecture Artifacts",
+      "<span class='chapter-number'>19</span>  <span class='chapter-title'>Chapter 17 — Evidence-Linked Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/17-evidence-linked-artifacts.html#the-need-for-provenance",
+    "href": "chapters/17-evidence-linked-artifacts.html#the-need-for-provenance",
+    "title": "19  Chapter 17 — Evidence-Linked Artifacts",
+    "section": "19.2 The Need for Provenance",
+    "text": "19.2 The Need for Provenance\nWhen an LLM generates an artifact, every statement has the same surface appearance — it looks confident. But the reality is that different statements have different levels of grounding:\n\nSome statements are drawn from source material the model was given.\nSome are synthesized from the model’s training data.\nSome are inferred from context.\nSome are fabricated (hallucinated).\n\nWithout provenance, consumers cannot distinguish these categories. An artifact that appears authoritative may contain significant uncertainty. Evidence linking solves this by attaching metadata that clarifies each claim’s basis.",
+    "crumbs": [
+      "Part V — Knowledge and Architecture Artifacts",
+      "<span class='chapter-number'>19</span>  <span class='chapter-title'>Chapter 17 — Evidence-Linked Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/17-evidence-linked-artifacts.html#source-links",
+    "href": "chapters/17-evidence-linked-artifacts.html#source-links",
+    "title": "19  Chapter 17 — Evidence-Linked Artifacts",
+    "section": "19.3 Source Links",
+    "text": "19.3 Source Links\nThe most basic form of evidence linking is attaching source references to claims. A source link includes:\n\nReference: A pointer to the source (URL, document ID, line number).\nVerbatim excerpt: The specific text from the source that supports the claim.\nRelationship: How the source supports the claim (direct evidence, supporting evidence, contextual background).\nReliability: The perceived trustworthiness of the source (primary, secondary, inferred).\n\nExample:\nClaim: \"The API rate limit is 100 requests per minute.\"\nSource: https://docs.example.com/api/rate-limiting\nExcerpt: \"Rate Limit: 100 requests per minute per API key.\"\nRelationship: Direct evidence\nReliability: Primary (official documentation)",
+    "crumbs": [
+      "Part V — Knowledge and Architecture Artifacts",
+      "<span class='chapter-number'>19</span>  <span class='chapter-title'>Chapter 17 — Evidence-Linked Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/17-evidence-linked-artifacts.html#assumption-documentation",
+    "href": "chapters/17-evidence-linked-artifacts.html#assumption-documentation",
+    "title": "19  Chapter 17 — Evidence-Linked Artifacts",
+    "section": "19.4 Assumption Documentation",
+    "text": "19.4 Assumption Documentation\nNot all claims can be sourced. When an artifact makes an assumption, it should be documented:\n\nAssumption statement: What is being assumed.\nRationale: Why this assumption is reasonable.\nImpact: What depends on this assumption being true.\nConfidence: How confident the author is in this assumption (high, medium, low).\nValidation suggestion: How the assumption could be verified.\n\nAssumption documentation is particularly important for decision artifacts (Chapter 13), where decisions often rest on unverifiable premises.",
+    "crumbs": [
+      "Part V — Knowledge and Architecture Artifacts",
+      "<span class='chapter-number'>19</span>  <span class='chapter-title'>Chapter 17 — Evidence-Linked Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/17-evidence-linked-artifacts.html#confidence-levels",
+    "href": "chapters/17-evidence-linked-artifacts.html#confidence-levels",
+    "title": "19  Chapter 17 — Evidence-Linked Artifacts",
+    "section": "19.5 Confidence Levels",
+    "text": "19.5 Confidence Levels\nEvery claim in an evidence-linked artifact carries a confidence level:\n\n\n\n\n\n\n\n\nLevel\nMeaning\nHow to Qualify\n\n\n\n\nHigh\nDirect evidence from reliable source\nSource verified, current, authoritative\n\n\nMedium\nIndirect evidence or multiple consistent sources\nInference validated, secondary sources\n\n\nLow\nSingle source, inference, or assumption\nNo direct verification available\n\n\nUnknown\nClaim with no identifiable basis\nFlagged for investigation\n\n\n\nConfidence levels enable consumers to calibrate their trust. A claim with high confidence can be acted on directly. A claim with low confidence should be verified before action is taken.",
+    "crumbs": [
+      "Part V — Knowledge and Architecture Artifacts",
+      "<span class='chapter-number'>19</span>  <span class='chapter-title'>Chapter 17 — Evidence-Linked Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/17-evidence-linked-artifacts.html#provenance-tracking",
+    "href": "chapters/17-evidence-linked-artifacts.html#provenance-tracking",
+    "title": "19  Chapter 17 — Evidence-Linked Artifacts",
+    "section": "19.6 Provenance Tracking",
+    "text": "19.6 Provenance Tracking\nFor complex artifacts, provenance tracking maintains a record of how each part of the artifact was produced:\n\nSource materials: What documents, data, or conversations were used as input.\nGeneration parameters: What model, prompt, and settings were used.\nModification history: What changes were made during repair loops.\nValidation results: What validation checks were applied and whether they passed.\n\nThis provenance record enables auditing and replay. If a downstream system encounters a problem, the provenance record shows exactly how the artifact was produced and what checks were applied.",
+    "crumbs": [
+      "Part V — Knowledge and Architecture Artifacts",
+      "<span class='chapter-number'>19</span>  <span class='chapter-title'>Chapter 17 — Evidence-Linked Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/17-evidence-linked-artifacts.html#the-provenance-accuracy-trade-off",
+    "href": "chapters/17-evidence-linked-artifacts.html#the-provenance-accuracy-trade-off",
+    "title": "19  Chapter 17 — Evidence-Linked Artifacts",
+    "section": "19.7 The Provenance-Accuracy Trade-off",
+    "text": "19.7 The Provenance-Accuracy Trade-off\nEvidence linking comes with costs:\n\nGeneration cost: Including provenance metadata increases artifact size and generation time.\nComplexity cost: Managing provenance requires infrastructure for tracking and storage.\nConsumer cost: Consumers must process more information to find the content they need.\n\nThe right level of evidence linking depends on the artifact’s criticality. A low-stakes internal document may not need provenance at all. A regulatory filing needs full provenance. Most artifacts fall somewhere in between.\nGuidelines for provenance investment: - Critical decisions: Full provenance with source links and confidence levels. - Internal reports: Assumption documentation and confidence levels on key claims. - Routine artifacts: Source links for factual claims, no provenance for opinions. - Transient artifacts: No provenance — used once and discarded.",
+    "crumbs": [
+      "Part V — Knowledge and Architecture Artifacts",
+      "<span class='chapter-number'>19</span>  <span class='chapter-title'>Chapter 17 — Evidence-Linked Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/17-evidence-linked-artifacts.html#summary",
+    "href": "chapters/17-evidence-linked-artifacts.html#summary",
+    "title": "19  Chapter 17 — Evidence-Linked Artifacts",
+    "section": "19.8 Summary",
+    "text": "19.8 Summary\nEvidence-linked artifacts make the basis of claims explicit. Source links provide traceability to supporting material. Assumption documentation identifies where reasoning depends on unverified premises. Confidence levels enable calibrated trust. Provenance tracking supports auditing and debugging. The investment in evidence linking should match the artifact’s criticality — high for decisions with significant consequences, low for transient or low-stakes artifacts.",
+    "crumbs": [
+      "Part V — Knowledge and Architecture Artifacts",
+      "<span class='chapter-number'>19</span>  <span class='chapter-title'>Chapter 17 — Evidence-Linked Artifacts</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/18-documents-reports-guides-briefings.html",
+    "href": "chapters/18-documents-reports-guides-briefings.html",
+    "title": "20  Chapter 18 — Documents, Reports, Guides, and Briefings",
+    "section": "",
+    "text": "20.1 Artifacts for Human Readers\nHuman-facing artifacts are consumed by people, not machines. This distinction matters because it shifts the primary quality dimension from parseability to readability, from correctness to clarity, from completeness to comprehension.",
+    "crumbs": [
+      "Part VI — Human-Facing Artifacts",
+      "<span class='chapter-number'>20</span>  <span class='chapter-title'>Chapter 18 — Documents, Reports, Guides, and Briefings</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/18-documents-reports-guides-briefings.html#reports",
+    "href": "chapters/18-documents-reports-guides-briefings.html#reports",
+    "title": "20  Chapter 18 — Documents, Reports, Guides, and Briefings",
+    "section": "20.2 Reports",
+    "text": "20.2 Reports\nReports communicate findings, analysis, or status to a specific audience. They typically include:\n\nExecutive summary: Key findings for readers who will not read the full report.\nMethodology: How the information was gathered and analyzed.\nFindings: What was discovered, organized by importance.\nAnalysis: What the findings mean in context.\nRecommendations: What should be done based on the findings.\nAppendix: Supporting details for readers who want more depth.\n\nThe most common failure in generated reports is structure without substance — the right sections exist but the content is generic or shallow. Validation of reports should check both section completeness and content quality.",
+    "crumbs": [
+      "Part VI — Human-Facing Artifacts",
+      "<span class='chapter-number'>20</span>  <span class='chapter-title'>Chapter 18 — Documents, Reports, Guides, and Briefings</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/18-documents-reports-guides-briefings.html#manuals",
+    "href": "chapters/18-documents-reports-guides-briefings.html#manuals",
+    "title": "20  Chapter 18 — Documents, Reports, Guides, and Briefings",
+    "section": "20.3 Manuals",
+    "text": "20.3 Manuals\nManuals explain how to use a system or product. They are the most challenging human-facing artifact to generate because they require:\n\nAccuracy: Every instruction must be correct and tested.\nCompleteness: Every user-relevant feature must be covered.\nClarity: Instructions must be understandable by the target audience.\nOrganization: Content must be findable when the user needs it.\nExamples: Concrete illustrations help users understand abstract concepts.\n\nManual generation benefits from structured blueprints (Chapter 16) that define the expected sections, their ordering, and the level of detail for each.",
+    "crumbs": [
+      "Part VI — Human-Facing Artifacts",
+      "<span class='chapter-number'>20</span>  <span class='chapter-title'>Chapter 18 — Documents, Reports, Guides, and Briefings</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/18-documents-reports-guides-briefings.html#tutorials",
+    "href": "chapters/18-documents-reports-guides-briefings.html#tutorials",
+    "title": "20  Chapter 18 — Documents, Reports, Guides, and Briefings",
+    "section": "20.4 Tutorials",
+    "text": "20.4 Tutorials\nTutorials teach through guided practice. Unlike manuals (which are reference material), tutorials are learning paths. A good tutorial:\n\nStarts with a clear learning objective.\nBuilds from simple to complex.\nProvides examples the learner can follow.\nIncludes exercises that reinforce learning.\nAnticipates where learners will struggle.\n\nTutorial validation is particularly difficult because quality depends on pedagogical effectiveness, which cannot be checked syntactically. The best validation approach is human review by someone who understands the target audience.",
+    "crumbs": [
+      "Part VI — Human-Facing Artifacts",
+      "<span class='chapter-number'>20</span>  <span class='chapter-title'>Chapter 18 — Documents, Reports, Guides, and Briefings</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/18-documents-reports-guides-briefings.html#presentations",
+    "href": "chapters/18-documents-reports-guides-briefings.html#presentations",
+    "title": "20  Chapter 18 — Documents, Reports, Guides, and Briefings",
+    "section": "20.5 Presentations",
+    "text": "20.5 Presentations\nPresentation artifacts include slides, speaker notes, and handouts. They are unique in that they are designed to be presented, not read. Key requirements:\n\nSlide density: Appropriate amount of content per slide.\nVisual hierarchy: Clear structure that guides attention.\nSpeaker-supportive notes: Notes that remind the speaker without being a script.\nNarrative flow: Logical progression from start to finish.\nTime estimation: Content calibrated to the available time.",
+    "crumbs": [
+      "Part VI — Human-Facing Artifacts",
+      "<span class='chapter-number'>20</span>  <span class='chapter-title'>Chapter 18 — Documents, Reports, Guides, and Briefings</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/18-documents-reports-guides-briefings.html#decision-briefs",
+    "href": "chapters/18-documents-reports-guides-briefings.html#decision-briefs",
+    "title": "20  Chapter 18 — Documents, Reports, Guides, and Briefings",
+    "section": "20.6 Decision Briefs",
+    "text": "20.6 Decision Briefs\nDecision briefs are concise artifacts designed to support a specific decision. They follow a tight structure:\n\nProblem: What decision needs to be made.\nContext: Relevant background information.\nOptions: The alternatives under consideration.\nRecommendation: The recommended option.\nRationale: Why this option is recommended.\nRisk and mitigation: What could go wrong and how to address it.\n\nDecision briefs serve the decision-maker, not the author. Every element should answer a question the decision-maker would ask.",
+    "crumbs": [
+      "Part VI — Human-Facing Artifacts",
+      "<span class='chapter-number'>20</span>  <span class='chapter-title'>Chapter 18 — Documents, Reports, Guides, and Briefings</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/18-documents-reports-guides-briefings.html#audience-fitting",
+    "href": "chapters/18-documents-reports-guides-briefings.html#audience-fitting",
+    "title": "20  Chapter 18 — Documents, Reports, Guides, and Briefings",
+    "section": "20.7 Audience Fitting",
+    "text": "20.7 Audience Fitting\nThe most important principle of human-facing artifacts is audience fit. An artifact written for executives uses different language, structure, and depth than one written for developers.\nAudience dimensions to consider: - Technical expertise: How much domain knowledge does the reader have? - Decision authority: Does the reader decide or implement? - Time available: How much time will the reader spend? - Reading context: Is this read at a desk, in a meeting, or on a mobile device? - Cultural context: What references and examples will resonate?\nAn artifact that fits its audience is effective. An artifact that ignores its audience is noise, regardless of its intrinsic quality.",
+    "crumbs": [
+      "Part VI — Human-Facing Artifacts",
+      "<span class='chapter-number'>20</span>  <span class='chapter-title'>Chapter 18 — Documents, Reports, Guides, and Briefings</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/18-documents-reports-guides-briefings.html#summary",
+    "href": "chapters/18-documents-reports-guides-briefings.html#summary",
+    "title": "20  Chapter 18 — Documents, Reports, Guides, and Briefings",
+    "section": "20.8 Summary",
+    "text": "20.8 Summary\nHuman-facing artifacts serve readers, not parsers. Their quality is measured by how well they communicate — are they clear, organized, and appropriate for their audience? The validation of human-facing artifacts combines structural checks (are required sections present?) with qualitative judgment (is the content clear and useful?). The most important validation principle is audience fit: an artifact that works for its intended audience succeeds even if it breaks every other rule.",
+    "crumbs": [
+      "Part VI — Human-Facing Artifacts",
+      "<span class='chapter-number'>20</span>  <span class='chapter-title'>Chapter 18 — Documents, Reports, Guides, and Briefings</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/19-communication-artifacts-audience-fit.html",
+    "href": "chapters/19-communication-artifacts-audience-fit.html",
+    "title": "21  Chapter 19 — Communication Artifacts and Audience Fit",
+    "section": "",
+    "text": "21.1 Writing for Readers\nCommunication artifacts are the most human of all artifact types. They are meant to persuade, inform, or coordinate. Their success depends not on structural validity but on whether they achieve their communicative purpose.",
+    "crumbs": [
+      "Part VI — Human-Facing Artifacts",
+      "<span class='chapter-number'>21</span>  <span class='chapter-title'>Chapter 19 — Communication Artifacts and Audience Fit</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/19-communication-artifacts-audience-fit.html#emails",
+    "href": "chapters/19-communication-artifacts-audience-fit.html#emails",
+    "title": "21  Chapter 19 — Communication Artifacts and Audience Fit",
+    "section": "21.2 Emails",
+    "text": "21.2 Emails\nEmail artifacts range from status updates to proposals to escalation notices. Each type has different requirements:\nStatus emails: Clear subject line, summary first, then details. The recipient should know the current state within the first sentence.\nAction-requesting emails: Clear ask at the top, with context below. The recipient should know what is being requested without scrolling.\nEscalation emails: Problem statement, impact, what has been tried, what is needed. The goal is to enable the recipient to act.\nGenerated emails must be validated for: - Tone appropriateness: Is the tone right for the relationship and situation? - Clarity of purpose: Is it obvious what this email is about? - Action clarity: If action is required, is it clearly stated? - Completeness: Does the email contain all needed context?",
+    "crumbs": [
+      "Part VI — Human-Facing Artifacts",
+      "<span class='chapter-number'>21</span>  <span class='chapter-title'>Chapter 19 — Communication Artifacts and Audience Fit</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/19-communication-artifacts-audience-fit.html#proposals",
+    "href": "chapters/19-communication-artifacts-audience-fit.html#proposals",
+    "title": "21  Chapter 19 — Communication Artifacts and Audience Fit",
+    "section": "21.3 Proposals",
+    "text": "21.3 Proposals\nA proposal artifact makes a case for a course of action. It typically includes:\n\nProblem statement: What challenge is being addressed.\nProposed solution: What is being recommended.\nJustification: Why this solution is the right one.\nCost and timeline: What resources are needed.\nRisk assessment: What could go wrong.\nNext steps: What happens if the proposal is accepted.\n\nProposals are persuasive artifacts. Their quality is measured by how convincing they are, which depends on argument strength, evidence quality, and rhetorical effectiveness. These are hard to validate automatically but can be checked against a rubric:\n\nIs the problem framed compellingly?\nIs the solution clearly described?\nIs the justification supported with evidence?\nAre objections anticipated and addressed?",
+    "crumbs": [
+      "Part VI — Human-Facing Artifacts",
+      "<span class='chapter-number'>21</span>  <span class='chapter-title'>Chapter 19 — Communication Artifacts and Audience Fit</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/19-communication-artifacts-audience-fit.html#announcements",
+    "href": "chapters/19-communication-artifacts-audience-fit.html#announcements",
+    "title": "21  Chapter 19 — Communication Artifacts and Audience Fit",
+    "section": "21.4 Announcements",
+    "text": "21.4 Announcements\nAnnouncements communicate change to an audience. A good announcement:\n\nStates the change clearly and early.\nExplains why the change is happening.\nDescribes what the audience needs to do differently.\nProvides a timeline for the change.\nOffers support resources.\n\nAnnouncements should be validated for clarity, completeness, and empathy. A poorly written announcement creates confusion and anxiety.",
+    "crumbs": [
+      "Part VI — Human-Facing Artifacts",
+      "<span class='chapter-number'>21</span>  <span class='chapter-title'>Chapter 19 — Communication Artifacts and Audience Fit</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/19-communication-artifacts-audience-fit.html#audience-adaptation",
+    "href": "chapters/19-communication-artifacts-audience-fit.html#audience-adaptation",
+    "title": "21  Chapter 19 — Communication Artifacts and Audience Fit",
+    "section": "21.5 Audience Adaptation",
+    "text": "21.5 Audience Adaptation\nEvery communication artifact must be adapted to its audience. The core adaptation dimensions are:\nVocabulary: Match the audience’s technical level. Define jargon for general audiences; use precise terms for expert audiences.\nDetail depth: Provide enough detail for the audience to act, but not so much that the main point is obscured.\nTone: Formal for official communications, conversational for team updates, urgent for escalations.\nFormat: Email for individuals, documents for groups, presentations for decision-makers.\nCall to action: Be explicit about what the audience should do, and make the action appropriate for their role.",
+    "crumbs": [
+      "Part VI — Human-Facing Artifacts",
+      "<span class='chapter-number'>21</span>  <span class='chapter-title'>Chapter 19 — Communication Artifacts and Audience Fit</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/19-communication-artifacts-audience-fit.html#readability",
+    "href": "chapters/19-communication-artifacts-audience-fit.html#readability",
+    "title": "21  Chapter 19 — Communication Artifacts and Audience Fit",
+    "section": "21.6 Readability",
+    "text": "21.6 Readability\nReadability is a measurable dimension of communication artifacts. Key metrics include:\n\nSentence length: Shorter sentences are generally more readable.\nParagraph structure: Each paragraph should express one main idea.\nPassive vs. active voice: Active voice is clearer and more direct.\nTransition density: Good transitions between ideas improve flow.\n\nWhile readability metrics cannot capture all aspects of quality, they provide useful guardrails. An artifact with very long sentences, passive-heavy prose, and dense paragraphs will be hard to read regardless of its content quality.",
+    "crumbs": [
+      "Part VI — Human-Facing Artifacts",
+      "<span class='chapter-number'>21</span>  <span class='chapter-title'>Chapter 19 — Communication Artifacts and Audience Fit</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/19-communication-artifacts-audience-fit.html#summary",
+    "href": "chapters/19-communication-artifacts-audience-fit.html#summary",
+    "title": "21  Chapter 19 — Communication Artifacts and Audience Fit",
+    "section": "21.7 Summary",
+    "text": "21.7 Summary\nCommunication artifacts are the most human artifact type. Their success depends on audience fit — the right vocabulary, detail, tone, and format for the specific reader. Automated validation of communication artifacts is limited — we can check structure, length, and readability metrics — but the ultimate validation is human: does this artifact achieve its communicative purpose with its intended audience?",
+    "crumbs": [
+      "Part VI — Human-Facing Artifacts",
+      "<span class='chapter-number'>21</span>  <span class='chapter-title'>Chapter 19 — Communication Artifacts and Audience Fit</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/20-artifact-lifecycle-failure-modes.html",
+    "href": "chapters/20-artifact-lifecycle-failure-modes.html",
+    "title": "22  Chapter 20 — Artifact Lifecycle and Failure Modes",
+    "section": "",
+    "text": "22.1 The Full Journey\nAn artifact does not spring into existence fully formed and remain static. It is created, reviewed, revised, stored, retrieved, reused, and eventually retired. Understanding this lifecycle — and the failure modes that can occur at each stage — is essential for building reliable artifact systems.",
+    "crumbs": [
+      "Part VII — Lifecycle and Failure",
+      "<span class='chapter-number'>22</span>  <span class='chapter-title'>Chapter 20 — Artifact Lifecycle and Failure Modes</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/20-artifact-lifecycle-failure-modes.html#the-artifact-lifecycle",
+    "href": "chapters/20-artifact-lifecycle-failure-modes.html#the-artifact-lifecycle",
+    "title": "22  Chapter 20 — Artifact Lifecycle and Failure Modes",
+    "section": "22.2 The Artifact Lifecycle",
+    "text": "22.2 The Artifact Lifecycle\nThe lifecycle of an artifact has distinct stages:\n1. Conception — The need for an artifact is identified. Requirements are formed. Parameters are specified.\n2. Generation — The artifact is produced (by a model, a human, or a hybrid process).\n3. Validation — The artifact is checked against its contract (structure, intent, constraints, downstream use).\n4. Repair — If validation fails, the artifact is repaired through regeneration or patching. This may loop back to validation.\n5. Review — A human or automated reviewer evaluates the artifact for quality, accuracy, and fitness.\n6. Acceptance — The artifact passes all checks and is marked as ready.\n7. Publication — The artifact is made available to consumers (stored in a repository, sent via email, deployed to production).\n8. Retrieval — Consumers find and access the artifact.\n9. Use — The artifact is consumed — read, executed, processed, or referenced.\n10. Maintenance — The artifact is updated as its context changes (dependencies update, requirements evolve, errors are discovered).\n11. Deprecation — The artifact is marked as no longer current but retained for reference.\n12. Retirement — The artifact is archived or deleted when it is no longer needed.",
+    "crumbs": [
+      "Part VII — Lifecycle and Failure",
+      "<span class='chapter-number'>22</span>  <span class='chapter-title'>Chapter 20 — Artifact Lifecycle and Failure Modes</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/20-artifact-lifecycle-failure-modes.html#failure-modes",
+    "href": "chapters/20-artifact-lifecycle-failure-modes.html#failure-modes",
+    "title": "22  Chapter 20 — Artifact Lifecycle and Failure Modes",
+    "section": "22.3 Failure Modes",
+    "text": "22.3 Failure Modes\nFailure can occur at any stage of the lifecycle:\n\n22.3.1 Generation Failures\n\nFormat failure: The output does not parse or conform to the expected format.\nSemantic misalignment: The output is structurally valid but does not mean what was intended.\nFabricated content: The output includes information that has no basis in the provided context or training data (hallucination).\nArtifact bloat: The output is unnecessarily large, verbose, or redundant.\nMissing content: The output omits required information.\n\n\n\n22.3.2 Validation Failures\n\nFalse acceptance: An artifact that should fail validation passes it (validator gap).\nFalse rejection: An artifact that should pass validation fails it (validator overreach).\nValidator drift: The validator’s criteria change over time, causing inconsistent assessments.\nThreshold mismatch: The validator’s pass/fail threshold does not match the artifact’s criticality.\n\n\n\n22.3.3 Lifecycle Failures\n\nReview bottleneck: Human review becomes a bottleneck because every artifact requires manual inspection.\nVersion confusion: Unclear versioning leads to consumers using the wrong artifact version.\nProvenance loss: The artifact’s origin and modification history are lost, making it impossible to audit.\nDrift: The artifact becomes outdated as its context changes but is not updated.\nGovernance failure: There is no clear process for deciding when an artifact should be updated or retired.\n\n\n\n22.3.4 Consumption Failures\n\nParser mismatch: The consumer’s parser does not match the artifact’s format.\nCompatibility break: A change in the artifact format breaks downstream consumers.\nContext deficiency: The consumer lacks the context needed to interpret the artifact correctly.",
+    "crumbs": [
+      "Part VII — Lifecycle and Failure",
+      "<span class='chapter-number'>22</span>  <span class='chapter-title'>Chapter 20 — Artifact Lifecycle and Failure Modes</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/20-artifact-lifecycle-failure-modes.html#addressing-artifact-bloat",
+    "href": "chapters/20-artifact-lifecycle-failure-modes.html#addressing-artifact-bloat",
+    "title": "22  Chapter 20 — Artifact Lifecycle and Failure Modes",
+    "section": "22.4 Addressing Artifact Bloat",
+    "text": "22.4 Addressing Artifact Bloat\nArtifact bloat warrants special attention because it is the most insidious failure mode. Bloat occurs when artifacts are:\n\nOver-detailed: Including information that no consumer needs.\nRedundant: Repeating the same information in multiple places.\nVerbose: Using more words than necessary to convey the same meaning.\nUnfocused: Covering too many topics instead of one clear purpose.\n\nBloat reduces the value of artifacts by making them harder to consume, harder to validate, and more expensive to generate. The antidote to bloat is discipline in the artifact contract: clear purpose, appropriate granularity, and strict scope boundaries.",
+    "crumbs": [
+      "Part VII — Lifecycle and Failure",
+      "<span class='chapter-number'>22</span>  <span class='chapter-title'>Chapter 20 — Artifact Lifecycle and Failure Modes</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/20-artifact-lifecycle-failure-modes.html#addressing-fabricated-content",
+    "href": "chapters/20-artifact-lifecycle-failure-modes.html#addressing-fabricated-content",
+    "title": "22  Chapter 20 — Artifact Lifecycle and Failure Modes",
+    "section": "22.5 Addressing Fabricated Content",
+    "text": "22.5 Addressing Fabricated Content\nFabricated content (hallucination) is the most dangerous failure mode because it is hard to detect. The artifact looks plausible but contains information that is not true. Mitigation strategies include:\n\nEvidence linking (Chapter 17): Requiring source citations for factual claims.\nConfidence scoring: Having the model self-assess its confidence for each claim.\nCross-validation: Generating the same information from multiple prompts and checking for consistency.\nFactual verification: Using external tools (search, database queries) to verify claims.",
+    "crumbs": [
+      "Part VII — Lifecycle and Failure",
+      "<span class='chapter-number'>22</span>  <span class='chapter-title'>Chapter 20 — Artifact Lifecycle and Failure Modes</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/20-artifact-lifecycle-failure-modes.html#governance",
+    "href": "chapters/20-artifact-lifecycle-failure-modes.html#governance",
+    "title": "22  Chapter 20 — Artifact Lifecycle and Failure Modes",
+    "section": "22.6 Governance",
+    "text": "22.6 Governance\nArtifact governance is the set of policies and processes that manage the lifecycle. Key governance questions:\n\nWho can create artifacts? — Generation permissions and authentication.\nWho can accept artifacts? — Validation and approval authority.\nHow are artifacts versioned? — Version numbering, branching, and compatibility policies.\nHow are artifacts stored? — Repository structure, retention policies, backup strategies.\nHow are artifacts retired? — Deprecation notice periods, archival procedures, data retention compliance.\nHow are artifacts audited? — Logging, provenance tracking, and review trails.",
+    "crumbs": [
+      "Part VII — Lifecycle and Failure",
+      "<span class='chapter-number'>22</span>  <span class='chapter-title'>Chapter 20 — Artifact Lifecycle and Failure Modes</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/20-artifact-lifecycle-failure-modes.html#continuous-improvement",
+    "href": "chapters/20-artifact-lifecycle-failure-modes.html#continuous-improvement",
+    "title": "22  Chapter 20 — Artifact Lifecycle and Failure Modes",
+    "section": "22.7 Continuous Improvement",
+    "text": "22.7 Continuous Improvement\nThe artifact lifecycle should itself be subject to improvement. Metrics to track:\n\nFirst-pass yield: What fraction of generated artifacts pass validation on the first attempt?\nRepair efficiency: How many repair iterations are needed on average?\nValidation accuracy: How often does validation correctly identify good and bad artifacts?\nTime-to-acceptance: How long does the full lifecycle take from conception to acceptance?\nConsumer satisfaction: How well does the artifact meet consumer needs?\n\nThese metrics inform where to invest in improvement — better prompts, stronger validation, faster repair, or clearer specifications.",
+    "crumbs": [
+      "Part VII — Lifecycle and Failure",
+      "<span class='chapter-number'>22</span>  <span class='chapter-title'>Chapter 20 — Artifact Lifecycle and Failure Modes</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/20-artifact-lifecycle-failure-modes.html#summary",
+    "href": "chapters/20-artifact-lifecycle-failure-modes.html#summary",
+    "title": "22  Chapter 20 — Artifact Lifecycle and Failure Modes",
+    "section": "22.8 Summary",
+    "text": "22.8 Summary\nThe artifact lifecycle spans conception, generation, validation, repair, review, acceptance, publication, use, maintenance, deprecation, and retirement. Failure can occur at any stage, with format failures, semantic misalignment, fabricated content, and artifact bloat being the most common and impactful. Addressing these failure modes requires a combination of better generation techniques, stronger validation, evidence linking, repair loops, and governance processes. The lifecycle itself should be measured and improved over time, creating a feedback loop that continuously raises the quality bar.",
+    "crumbs": [
+      "Part VII — Lifecycle and Failure",
+      "<span class='chapter-number'>22</span>  <span class='chapter-title'>Chapter 20 — Artifact Lifecycle and Failure Modes</span>"
+    ]
+  },
+  {
+    "objectID": "summary.html",
+    "href": "summary.html",
+    "title": "23  Summary",
+    "section": "",
+    "text": "23.1 Key Takeaways\nThis book has presented a systematic framework for understanding, specifying, generating, validating, and managing LLM output artifacts. We have covered:\nPart I established that output is not just text — it is an artifact with purpose, structure, and downstream consumers. The artifact contract — the specification of what an artifact must be — is the foundation of reliable generation.\nPart II explored the dimensions of output design: purpose, format, and medium; completeness, granularity, and coverage; constraints, conventions, and acceptance criteria. We examined how structured output reduces ambiguity and improves validation, and surveyed the spectrum of structured formats from JSON Schema to domain-specific languages.\nPart III addressed validation as an artifact discipline — structural, semantic, and downstream validation — and the repair loops that fix artifacts when they fail. Targeted feedback, partial acceptance, and selective repair are complementary strategies for automated correction.\nPart IV applied these principles to technical artifacts: code, tests, configurations, specs, plans, decision records, and operational documents. Each artifact type has its own validation requirements and common failure modes.\nPart V examined knowledge artifacts — the building blocks of learning and reuse. Concept cards, labeled examples, blueprint kernels, and evidence-linked artifacts support systematic knowledge management and artifact generation.\nPart VI turned to human-facing artifacts — reports, manuals, tutorials, presentations, and communications — where audience fit and readability are as important as structural correctness.\nPart VII closed with the artifact lifecycle and failure modes, emphasizing that artifacts must be managed over time through governance, maintenance, and continuous improvement.",
+    "crumbs": [
+      "<span class='chapter-number'>23</span>  <span class='chapter-title'>Summary</span>"
+    ]
+  },
+  {
+    "objectID": "summary.html#key-takeaways",
+    "href": "summary.html#key-takeaways",
+    "title": "23  Summary",
+    "section": "",
+    "text": "Specify before generating. An artifact contract — purpose, structure, constraints, and acceptance criteria — should be in place before generation begins. The cost of writing a good specification is paid back many times over in reduced validation and repair effort.\nStructure is your ally. Structured output enables automated validation, targeted repair, reliable consumption, and scalable workflows. The investment in structure is the investment in reliability.\nValidate early and often. Structural validation before semantic validation. Cheap checks before expensive ones. Each gate should catch what the previous gate missed.\nRepair with feedback. Generic “fix this” prompts are ineffective. Targeted feedback — what is wrong, where, and what should be there — is the key to successful repair loops.\nMatch the artifact to its audience. Machines get structured data. Humans get readable content. The same information may need different artifacts for different consumers.\nManage the lifecycle. Artifacts are not static. They are created, used, updated, and retired. Governance, versioning, and provenance are essential for artifacts that matter.\nMeasure and improve. Track first-pass yield, repair efficiency, validation accuracy, and consumer satisfaction. Use these metrics to drive continuous improvement in generation, validation, and repair.",
+    "crumbs": [
+      "<span class='chapter-number'>23</span>  <span class='chapter-title'>Summary</span>"
+    ]
+  },
+  {
+    "objectID": "summary.html#next-steps",
+    "href": "summary.html#next-steps",
+    "title": "23  Summary",
+    "section": "23.2 Next Steps",
+    "text": "23.2 Next Steps\nThe framework in this book is a starting point, not an endpoint. As LLMs continue to evolve — becoming more capable, more reliable, and more integrated into our workflows — the discipline of artifact engineering will evolve with them.\nPractitioners are encouraged to:\n\nBuild artifact contracts for the LLM outputs they depend on.\nDesign validation pipelines that catch failures early and provide actionable feedback.\nCreate blueprint kernels for recurring artifact types in their domain.\nTrack and measure artifact quality over time.\nShare and collaborate on artifact specifications, validation tools, and best practices.\n\nThe goal is not perfect artifacts — perfection is rarely achievable — but predictable artifacts: outputs that meet known standards, fail in known ways, and can be repaired by known processes. That predictability is what makes LLM-powered systems trustworthy.\nThis book has provided the framework. The practice is up to you.",
+    "crumbs": [
+      "<span class='chapter-number'>23</span>  <span class='chapter-title'>Summary</span>"
+    ]
+  }
+]
